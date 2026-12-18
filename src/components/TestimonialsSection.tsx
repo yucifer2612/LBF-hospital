@@ -1,0 +1,156 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronLeft, ChevronRight, Quote, ExternalLink } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
+import { HOSPITAL_INFO, TESTIMONIALS } from "@/data/hospitalData";
+
+export function TestimonialsSection() {
+  const { lang, t } = useLanguage();
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  const current = TESTIMONIALS[index];
+
+  useEffect(() => {
+    if (paused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+    }, 7000);
+    return () => window.clearInterval(id);
+  }, [paused]);
+
+  const handlePrev = () => {
+    setIndex((prev) => (prev - 1 + TESTIMONIALS.length) % TESTIMONIALS.length);
+  };
+
+  const handleNext = () => {
+    setIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+  };
+
+  return (
+    <section
+      id="temoignages"
+      className="py-24 lg:py-28 bg-stone border-b border-taupe/18"
+    >
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center space-y-3 mb-12">
+          <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
+            {lang === "ar" ? "ثقة مرضانا" : "Parole de Patients"}
+          </p>
+          <h2 className="editorial-serif text-3xl sm:text-4xl lg:text-[46px] italic font-normal text-anthracite leading-tight">
+            « {t(HOSPITAL_INFO.testimonialSlogan)} »
+          </h2>
+        </div>
+
+        {/* Minimalist Editorial Quote Card */}
+        <div
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+          className="lbf-card rounded-3xl p-8 sm:p-12 lg:p-14 relative shadow-[0_14px_40px_rgba(27,31,38,0.04)]"
+        >
+          <div className="flex justify-center mb-6">
+            <span className="w-11 h-11 rounded-full bg-ivory border border-taupe/20 flex items-center justify-center text-wood-dark">
+              <Quote className="w-5 h-5" strokeWidth={1.5} />
+            </span>
+          </div>
+
+          <div className="min-h-[175px] sm:min-h-[150px] flex items-center justify-center">
+            <AnimatePresence mode="wait">
+              <motion.blockquote
+                key={current.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="text-center space-y-6 max-w-3xl mx-auto"
+              >
+                <p className="editorial-serif text-xl sm:text-2xl lg:text-[28px] leading-[1.48] text-anthracite">
+                  “{t(current.quote)}”
+                </p>
+
+                <footer className="space-y-1">
+                  <p className="heading-sans text-sm font-semibold text-anthracite">
+                    {t(current.author)}
+                  </p>
+                  <p className="text-xs text-taupe-dark">
+                    {t(current.department)} • {t(current.city)}
+                  </p>
+                </footer>
+              </motion.blockquote>
+            </AnimatePresence>
+          </div>
+
+          {/* Controls */}
+          <div className="mt-10 pt-6 border-t border-taupe/18 flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={handlePrev}
+              className="w-10 h-10 rounded-full border border-taupe/25 bg-ivory/60 hover:bg-anthracite hover:text-ivory hover:border-anthracite text-anthracite flex items-center justify-center transition-colors cursor-pointer"
+              aria-label={lang === "ar" ? "الشهادة السابقة" : "Témoignage précédent"}
+            >
+              <ChevronLeft className="w-4 h-4 rtl:rotate-180" strokeWidth={1.5} />
+            </button>
+
+            <div
+              className="flex items-center gap-2"
+              role="tablist"
+              aria-label={lang === "ar" ? "شهادات المرضى" : "Témoignages patients"}
+            >
+              {TESTIMONIALS.map((item, i) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === index}
+                  onClick={() => setIndex(i)}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    i === index
+                      ? "w-8 bg-anthracite"
+                      : "w-2 bg-taupe/35 hover:bg-taupe/65"
+                  }`}
+                  aria-label={`${i + 1} / ${TESTIMONIALS.length}`}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNext}
+              className="w-10 h-10 rounded-full border border-taupe/25 bg-ivory/60 hover:bg-anthracite hover:text-ivory hover:border-anthracite text-anthracite flex items-center justify-center transition-colors cursor-pointer"
+              aria-label={lang === "ar" ? "الشهادة التالية" : "Témoignage suivant"}
+            >
+              <ChevronRight className="w-4 h-4 rtl:rotate-180" strokeWidth={1.5} />
+            </button>
+          </div>
+        </div>
+
+        {/* Quiet Google Maps Review Bridge */}
+        <div className="mt-7 flex justify-center">
+          <a
+            href={HOSPITAL_INFO.mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 hover:bg-white border border-taupe/22 text-xs font-medium text-anthracite hover:border-mineral/40 transition-colors"
+          >
+            <span>
+              {lang === "ar"
+                ? "هل زرتم عيادتنا؟ شاركونا تجربتكم على Google Maps"
+                : "Vous avez consulté chez LBF ? Partagez votre avis sur Google Maps"}
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 text-mineral shrink-0" strokeWidth={1.5} />
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
