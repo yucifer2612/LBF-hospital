@@ -289,15 +289,14 @@ export async function listR2Objects(
   if (!res || !res.ok) return null;
   const xml = await res.text();
   const items: { key: string; size: number; lastModified: string }[] = [];
-  const regex =
-    /<Contents>[\s\S]*?<Key>([^<]+)<\/Key>[\s\S]*?<LastModified>([^<]+)<\/LastModified>[\s\S]*?<Size>(\d+)<\/Size>[\s\S]*?<\/Contents>/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(xml)) !== null) {
-    items.push({
-      key: match[1],
-      lastModified: match[2],
-      size: Number(match[3]) || 0,
-    });
+  const blocks = xml.match(/<Contents>[\s\S]*?<\/Contents>/g) || [];
+  for (const block of blocks) {
+    const key = block.match(/<Key>([^<]+)<\/Key>/)?.[1];
+    const size = Number(block.match(/<Size>(\d+)<\/Size>/)?.[1] || 0);
+    const lastModified = block.match(/<LastModified>([^<]+)<\/LastModified>/)?.[1] || "";
+    if (key) {
+      items.push({ key, size, lastModified });
+    }
   }
   return items;
 }
