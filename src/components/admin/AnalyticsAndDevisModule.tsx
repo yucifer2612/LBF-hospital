@@ -107,8 +107,8 @@ const DEVIS_PRESETS: {
     id: "chirurgie_alvo",
     poleFr: "Chirurgie & Blocs ALVO",
     poleAr: "الجراحة العامة وقاعات ALVO",
-    labelFr: "Chirurgie Cœlioscopique ALVO",
-    labelAr: "جراحة بالمنظار ALVO + إقامة",
+    labelFr: "Chirurgie ALVO",
+    labelAr: "جراحة بالمنظار ALVO",
     items: [
       {
         labelFr: "Intervention Cœlioscopique — Bloc ALVO Serenada",
@@ -131,8 +131,8 @@ const DEVIS_PRESETS: {
     id: "diagnostic_siemens",
     poleFr: "Diagnostic Siemens & Labo (-1)",
     poleAr: "الأشعة Siemens والمخبر (-1)",
-    labelFr: "Scanner Siemens + Bilan Labo",
-    labelAr: "سكانير Siemens + تحليل شامل",
+    labelFr: "Scanner Siemens + Labo",
+    labelAr: "سكانير Siemens + مخبر",
     items: [
       {
         labelFr: "Scanner Abdomino-Pelvien (Siemens SOMATOM go.)",
@@ -263,10 +263,14 @@ export function AnalyticsAndDevisModule({
   onAction,
 }: AnalyticsAndDevisModuleProps) {
   const isAr = lang === "ar";
+  const [subTab, setSubTab] = useState<"devis" | "stats">(
+    perms.canViewFinancials ? "stats" : "devis"
+  );
   const [selectedPresetId, setSelectedPresetId] = useState(DEVIS_PRESETS[0].id);
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
   const [items, setItems] = useState<QuoteLineItem[]>(DEVIS_PRESETS[0].items);
+  const [showAddLine, setShowAddLine] = useState(false);
   const [newLabel, setNewLabel] = useState("");
   const [newAmount, setNewAmount] = useState("");
 
@@ -289,6 +293,7 @@ export function AnalyticsAndDevisModule({
     ]);
     setNewLabel("");
     setNewAmount("");
+    setShowAddLine(false);
   };
 
   const draftTotalDzd = items.reduce((sum, i) => sum + i.amountDzd, 0);
@@ -331,14 +336,6 @@ export function AnalyticsAndDevisModule({
     .filter((q) => q.status === "approved")
     .reduce((sum, q) => sum + q.totalDzd, 0);
 
-  const totalQuotesPipelineDzd = (snapshot.quotesDevis || []).reduce(
-    (sum, q) => sum + q.totalDzd,
-    0
-  );
-
-  const aiOriginBookings = snapshot.appointments.filter(
-    (a) => a.source === "lbf_care_chat" || a.source === "lbf_care_voice"
-  ).length;
   const confirmedOrChecked = snapshot.appointments.filter(
     (a) =>
       a.status === "confirmed" ||
@@ -354,35 +351,64 @@ export function AnalyticsAndDevisModule({
     snapshot.rooms.filter((r) => r.tier === "vip_suite").length
   );
 
+  const showTabs = perms.canViewFinancials && perms.canCreateDevis;
+
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Executive Analytics Section (Co-Founders & Super Admin only) */}
-      {perms.canViewFinancials && (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="min-w-0 overflow-hidden rounded-2xl border border-[#1B1F26]/10 bg-[#1B1F26] p-4 sm:p-5 text-white">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#DDD0C3]">
-                {isAr ? "عروض الأسعار المعتمدة" : "Devis Validés (DZD)"}
+    <div className="space-y-6 min-w-0">
+      {/* Clean Apple-Style Segmented Switch */}
+      {showTabs && (
+        <div className="inline-flex p-1 rounded-full bg-white border border-taupe/20 shadow-[0_2px_10px_rgba(27,31,38,0.03)]">
+          <button
+            type="button"
+            onClick={() => setSubTab("stats")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
+              subTab === "stats"
+                ? "bg-anthracite text-ivory shadow-xs"
+                : "text-ink-muted hover:text-anthracite"
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>{isAr ? "الأداء والتحليلات" : "Performance"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("devis")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
+              subTab === "devis"
+                ? "bg-anthracite text-ivory shadow-xs"
+                : "text-ink-muted hover:text-anthracite"
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>{isAr ? "عروض الأسعار PDF" : "Devis Officiels"}</span>
+          </button>
+        </div>
+      )}
+
+      {/* TAB 1: EXECUTIVE PERFORMANCE */}
+      {subTab === "stats" && perms.canViewFinancials && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6">
+              <p className="text-[11px] font-medium text-ink-muted">
+                {isAr ? "عروض الأسعار المعتمدة" : "Devis validés"}
               </p>
-              <p className="mt-2 font-serif text-2xl sm:text-3xl text-white">
-                {totalQuotesApprovedDzd.toLocaleString("fr-FR")}{" "}
-                <span className="text-xs font-sans text-[#DDD0C3]">DZD</span>
-              </p>
-              <p className="mt-1 text-[11px] text-white/65">
-                {isAr
-                  ? `إجمالي قيد المتابعة: ${totalQuotesPipelineDzd.toLocaleString("fr-FR")} دج`
-                  : `Pipeline total : ${totalQuotesPipelineDzd.toLocaleString("fr-FR")} DZD`}
+              <p className="mt-2 editorial-serif text-3xl sm:text-4xl text-anthracite">
+                {totalQuotesApprovedDzd.toLocaleString("fr-FR")}
+                <span className="text-xs font-sans text-wood-dark ms-1.5">
+                  DZD
+                </span>
               </p>
             </div>
 
-            <div className="min-w-0 overflow-hidden rounded-2xl border border-[#1B1F26]/10 bg-white p-4 sm:p-5">
+            <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-[#8F8676]">
-                  {isAr ? "تحويل LBF Care الذكي" : "Conversion LBF Care IA"}
+                <p className="text-[11px] font-medium text-ink-muted">
+                  {isAr ? "معدل تأكيد المواعيد" : "Taux de confirmation"}
                 </p>
-                <Sparkles className="h-4 w-4 text-[#9C7E63]" />
+                <Sparkles className="w-4 h-4 text-wood" />
               </div>
-              <p className="mt-2 font-serif text-2xl sm:text-3xl text-[#1B1F26]">
+              <p className="mt-2 editorial-serif text-3xl sm:text-4xl text-anthracite">
                 {Math.round(
                   (confirmedOrChecked /
                     Math.max(1, snapshot.appointments.length)) *
@@ -390,377 +416,54 @@ export function AnalyticsAndDevisModule({
                 )}
                 %
               </p>
-              <p className="mt-1 text-[11px] text-[#6E6A63]">
-                {isAr
-                  ? `${aiOriginBookings} مواعيد عبر الشات والصوت الذكي`
-                  : `${aiOriginBookings} RDV générés via Chat & Vocal LBF Care`}
-              </p>
             </div>
 
-            <div className="min-w-0 overflow-hidden rounded-2xl border border-[#1B1F26]/10 bg-white p-4 sm:p-5">
+            <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-[#8F8676]">
-                  {isAr ? "إشغال أجنحة VIP (الطابق 4)" : "Taux Suites VIP (Ét. 4)"}
+                <p className="text-[11px] font-medium text-ink-muted">
+                  {isAr ? "إشغال أجنحة VIP" : "Occupation Suites VIP"}
                 </p>
-                <TrendingUp className="h-4 w-4 text-[#2D4C50]" />
+                <TrendingUp className="w-4 h-4 text-mineral" />
               </div>
-              <p className="mt-2 font-serif text-2xl sm:text-3xl text-[#1B1F26]">
-                {Math.round((vipOccupied / vipTotal) * 100)}%
-              </p>
-              <p className="mt-1 text-[11px] text-[#6E6A63]">
-                {vipOccupied}/{vipTotal}{" "}
-                {isAr ? "أجنحة VIP مشغولة حالياً" : "Suites VIP occupées"}
+              <p className="mt-2 editorial-serif text-3xl sm:text-4xl text-anthracite">
+                {vipOccupied}/{vipTotal}
               </p>
             </div>
           </div>
 
-          {/* Revenue by Pole Swiss Chart + AI Funnel */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 min-w-0 overflow-hidden rounded-2xl border border-[#1B1F26]/10 bg-white p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2 mb-4">
-                <div className="flex items-center gap-2 min-w-0">
-                  <BarChart3 className="h-4 w-4 shrink-0 text-[#9C7E63]" />
-                  <h3 className="font-serif text-lg sm:text-xl text-[#1B1F26] leading-snug">
-                    {isAr
-                      ? "النشاط التقديري حسب القطب الطبي (أسبوعي)"
-                      : "Activité & Valeur Estimée par Pôle (Hebdo)"}
-                  </h3>
-                </div>
-                <span className="shrink-0 rounded-full bg-[#EFECE7] px-2.5 py-1 text-[10px] font-semibold text-[#6E6A63]">
-                  DZD
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {poleStats.map((pole) => {
-                  const pct = Math.max(
-                    12,
-                    Math.round((pole.totalValue / maxPoleValue) * 100)
-                  );
-                  return (
-                    <div key={pole.id} className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-[#1B1F26] truncate">
-                          {isAr ? pole.ar : pole.fr}
-                        </span>
-                        <span className="shrink-0 font-mono text-[11px] text-[#525963]">
-                          {(pole.totalValue / 1000).toFixed(0)}k DZD •{" "}
-                          {pole.totalCases} {isAr ? "ملفات" : "actes"}
-                        </span>
-                      </div>
-                      <div className="h-2 w-full rounded-full bg-[#F8F7F4] overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#2D4C50] to-[#9C7E63]"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 min-w-0 overflow-hidden rounded-2xl border border-[#1B1F26]/10 bg-white p-4 sm:p-5 flex flex-col justify-between">
-              <div>
-                <h3 className="font-serif text-lg sm:text-xl text-[#1B1F26]">
-                  {isAr
-                    ? "مسار تحويل LBF Care الذكي"
-                    : "Tunnel de Conversion LBF Care"}
-                </h3>
-                <p className="mt-1 text-xs text-[#6E6A63]">
-                  {isAr
-                    ? "تتبّع مباشر لتحوّل محادثات المرضى إلى مواعيد مؤكّدة واستشفاء."
-                    : "Suivi direct des échanges patients jusqu'à l'admission."}
-                </p>
-
-                <div className="mt-4 space-y-2.5">
-                  {[
-                    {
-                      label: isAr ? "محادثات LBF Care (24h)" : "Sessions LBF Care (24h)",
-                      count: Math.max(24, snapshot.appointments.length * 4),
-                      pct: 100,
-                      tone: "bg-[#1B1F26]",
-                    },
-                    {
-                      label: isAr ? "مواعيد مسجّلة" : "RDV Enregistrés",
-                      count: snapshot.appointments.length,
-                      pct: 74,
-                      tone: "bg-[#2D4C50]",
-                    },
-                    {
-                      label: isAr ? "مؤكّدة ومجدولة" : "Confirmés & Planifiés",
-                      count: confirmedOrChecked,
-                      pct: 58,
-                      tone: "bg-[#9C7E63]",
-                    },
-                    {
-                      label: isAr ? "عروض أسعار Devis" : "Devis Officiels Émis",
-                      count: (snapshot.quotesDevis || []).length,
-                      pct: 38,
-                      tone: "bg-[#8F8676]",
-                    },
-                  ].map((step) => (
-                    <div
-                      key={step.label}
-                      className="rounded-xl border border-[#1B1F26]/8 bg-[#F8F7F4] p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-[#1B1F26]">
-                          {step.label}
-                        </span>
-                        <span className="font-serif text-base font-semibold text-[#1B1F26]">
-                          {step.count}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full rounded-full bg-white overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${step.tone}`}
-                          style={{ width: `${step.pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Official LBF Devis PDF Generator (Co-Founders, Super Admin, Reception 24/7) */}
-      {(perms.canCreateDevis || perms.canViewFinancials) && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Builder Form */}
-          <form
-            onSubmit={handleSaveDevis}
-            className="lg:col-span-7 min-w-0 overflow-hidden rounded-2xl border border-[#1B1F26]/10 bg-white p-4 sm:p-5 space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#9C7E63]" />
-                <h3 className="font-serif text-lg sm:text-xl text-[#1B1F26]">
-                  {isAr
-                    ? "مُولّد عروض الأسعار الرسمية (Devis PDF)"
-                    : "Générateur de Devis Officiel LBF (DZD)"}
-                </h3>
-              </div>
-              <span className="rounded-full bg-[#EBF1F1] px-2.5 py-0.5 text-[10px] font-semibold text-[#2D4C50]">
-                PDF • WhatsApp
-              </span>
-            </div>
-
-            {/* 1-Tap Preset Packages */}
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8F8676] mb-2">
-                {isAr ? "باقات المستشفى الجاهزة" : "Forfaits Cliniques LBF"}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {DEVIS_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset.id)}
-                    className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                      selectedPresetId === preset.id
-                        ? "bg-[#1B1F26] text-white"
-                        : "bg-[#F8F7F4] text-[#525963] border border-[#1B1F26]/10 hover:bg-[#EFECE7]"
-                    }`}
-                  >
-                    {isAr ? preset.labelAr : preset.labelFr}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Patient Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
-                required
-                type="text"
-                value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
-                placeholder={isAr ? "اسم المريض الكامل" : "Nom complet du patient"}
-                className="min-w-0 rounded-xl border border-[#1B1F26]/12 bg-[#F8F7F4] px-3 py-2 text-xs text-[#1B1F26] outline-none focus:border-[#9C7E63]"
-              />
-              <input
-                type="tel"
-                value={patientPhone}
-                onChange={(e) => setPatientPhone(e.target.value)}
-                placeholder={isAr ? "رقم الهاتف (واتساب)" : "Téléphone (WhatsApp)"}
-                className="min-w-0 rounded-xl border border-[#1B1F26]/12 bg-[#F8F7F4] px-3 py-2 text-xs text-[#1B1F26] outline-none focus:border-[#9C7E63]"
-              />
-            </div>
-
-            {/* Line Items */}
-            <div className="space-y-2">
-              {items.map((item, idx) => (
-                <div
-                  key={`${item.labelFr}-${idx}`}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[#1B1F26]/8 bg-[#F8F7F4] px-3 py-2 text-xs"
-                >
-                  <span className="min-w-0 flex-1 text-[#1B1F26] break-words">
-                    {isAr ? item.labelAr : item.labelFr}
-                  </span>
-                  <span className="shrink-0 font-mono font-semibold text-[#2D4C50]">
-                    {item.amountDzd.toLocaleString("fr-FR")} DZD
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setItems((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="shrink-0 text-[#8F8676] hover:text-[#B42323]"
-                    aria-label="Remove line"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-
-              {/* Add custom line */}
-              <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                <input
-                  type="text"
-                  value={newLabel}
-                  onChange={(e) => setNewLabel(e.target.value)}
-                  placeholder={
-                    isAr ? "إضافة خدمة إضافية..." : "Ajouter une prestation personnalisée..."
-                  }
-                  className="flex-1 min-w-0 rounded-xl border border-[#1B1F26]/10 bg-white px-3 py-2 text-xs outline-none focus:border-[#9C7E63]"
-                />
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    value={newAmount}
-                    onChange={(e) => setNewAmount(e.target.value)}
-                    placeholder="DZD"
-                    className="w-28 rounded-xl border border-[#1B1F26]/10 bg-white px-3 py-2 text-xs outline-none focus:border-[#9C7E63]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddLine}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#EFECE7] px-3 py-2 text-xs font-medium text-[#1B1F26] hover:bg-[#E2DDD4]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    {isAr ? "إضافة" : "Ajouter"}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Total & Submit */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#1B1F26] px-4 py-3 text-white">
-              <div>
-                <p className="text-[10px] uppercase tracking-widest text-[#DDD0C3]">
-                  {isAr ? "المجموع التقديري" : "Total Estimatif"}
-                </p>
-                <p className="font-serif text-xl sm:text-2xl font-semibold">
-                  {draftTotalDzd.toLocaleString("fr-FR")} DZD
-                </p>
-              </div>
-              <button
-                type="submit"
-                disabled={busy || !patientName.trim() || items.length === 0}
-                className="rounded-xl bg-[#9C7E63] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#8A6D53] disabled:opacity-50"
-              >
-                {isAr ? "إصدار وحفظ عرض السعر" : "Émettre le Devis Officiel"}
-              </button>
-            </div>
-          </form>
-
-          {/* Recent Issued Devis Registry */}
-          <div className="lg:col-span-5 min-w-0 overflow-hidden rounded-2xl border border-[#1B1F26]/10 bg-white p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif text-lg sm:text-xl text-[#1B1F26]">
-                {isAr ? "سجل عروض الأسعار الصادرة" : "Devis Récents LBF"}
+          <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="editorial-serif text-xl sm:text-2xl text-anthracite">
+                {isAr
+                  ? "النشاط التقديري حسب القطب الطبي"
+                  : "Activité estimée par pôle"}
               </h3>
-              <span className="rounded-full bg-[#EFECE7] px-2.5 py-0.5 text-[10px] font-semibold text-[#6E6A63]">
-                {(snapshot.quotesDevis || []).length}
+              <span className="text-xs text-ink-muted">
+                {isAr ? "أسبوعي • DZD" : "Hebdo • DZD"}
               </span>
             </div>
 
-            <div className="space-y-2.5">
-              {(snapshot.quotesDevis || []).map((dev) => {
-                const waDigits = (dev.patientPhone || "").replace(/\D/g, "");
-                const waIntl = waDigits.startsWith("0")
-                  ? `213${waDigits.slice(1)}`
-                  : waDigits;
+            <div className="space-y-4">
+              {poleStats.map((pole) => {
+                const pct = Math.max(
+                  14,
+                  Math.round((pole.totalValue / maxPoleValue) * 100)
+                );
                 return (
-                  <div
-                    key={dev.id}
-                    className="min-w-0 rounded-xl border border-[#1B1F26]/10 bg-[#F8F7F4] p-3.5 space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-[#1B1F26]">
-                        {dev.reference}
+                  <div key={pole.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-anthracite">
+                        {isAr ? pole.ar : pole.fr}
                       </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          dev.status === "approved"
-                            ? "bg-[#EBF1F1] text-[#2D4C50]"
-                            : "bg-[#EFECE7] text-[#9C7E63]"
-                        }`}
-                      >
-                        {dev.status === "approved"
-                          ? isAr
-                            ? "موافق عليه ✓"
-                            : "Approuvé ✓"
-                          : isAr
-                          ? "مُرسل"
-                          : "Envoyé"}
+                      <span className="text-ink-muted font-mono text-[11.5px]">
+                        {(pole.totalValue / 1000).toFixed(0)}k DZD
                       </span>
                     </div>
-                    <div>
-                      <p className="text-xs font-semibold text-[#1B1F26] break-words">
-                        {dev.patientName}
-                      </p>
-                      <p className="text-[11px] text-[#6E6A63]">
-                        {isAr ? dev.poleAr : dev.poleFr}
-                      </p>
-                    </div>
-                    <p className="font-serif text-lg font-semibold text-[#1B1F26]">
-                      {dev.totalDzd.toLocaleString("fr-FR")} DZD
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => openOfficialDevisPrint(dev, lang)}
-                        className="inline-flex items-center gap-1 rounded-full bg-white border border-[#1B1F26]/12 px-2.5 py-1 text-[10px] font-medium text-[#1B1F26] hover:bg-[#EFECE7]"
-                      >
-                        <Printer className="h-3 w-3" />
-                        PDF
-                      </button>
-                      {waIntl && (
-                        <a
-                          href={`https://wa.me/${waIntl}?text=${encodeURIComponent(
-                            isAr
-                              ? `السلام عليكم ${dev.patientName}، إليكم ملخص عرض السعر الرسمي (${dev.reference}) من المستشفى الخاص LBF تيبازة — ${dev.poleAr} — المجموع التقديري: ${dev.totalDzd.toLocaleString("fr-FR")} دج.`
-                              : `Bonjour ${dev.patientName}, voici votre Devis Estimatif LBF Private Hospital Tipaza (${dev.reference}) — ${dev.poleFr} — Total estimatif : ${dev.totalDzd.toLocaleString("fr-FR")} DZD.`
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-[#2D4C50] px-2.5 py-1 text-[10px] font-medium text-white hover:bg-[#243E41]"
-                        >
-                          <MessageCircle className="h-3 w-3" />
-                          WhatsApp
-                        </a>
-                      )}
-                      {dev.status !== "approved" && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            onAction("update_devis_status", {
-                              id: dev.id,
-                              status: "approved",
-                            })
-                          }
-                          className="inline-flex items-center gap-1 rounded-full bg-[#1B1F26] px-2.5 py-1 text-[10px] font-medium text-white hover:bg-[#2A2F38]"
-                        >
-                          <CheckCircle2 className="h-3 w-3 text-[#DDD0C3]" />
-                          {isAr ? "اعتماد" : "Valider"}
-                        </button>
-                      )}
+                    <div className="h-2 w-full rounded-full bg-ivory overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-mineral/85"
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
                   </div>
                 );
@@ -769,6 +472,253 @@ export function AnalyticsAndDevisModule({
           </div>
         </div>
       )}
+
+      {/* TAB 2: OFFICIAL DEVIS STUDIO */}
+      {(subTab === "devis" || !perms.canViewFinancials) &&
+        (perms.canCreateDevis || perms.canViewFinancials) && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Clean Quote Composer */}
+            <form
+              onSubmit={handleSaveDevis}
+              className="lg:col-span-7 min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6 space-y-5"
+            >
+              <div>
+                <h3 className="editorial-serif text-xl sm:text-2xl text-anthracite">
+                  {isAr ? "إنشاء عرض سعر رسمي" : "Nouveau Devis Officiel"}
+                </h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  {isAr
+                    ? "اختر باقة جاهزة ثم أدخل اسم المريض للطباعة أو الإرسال عبر واتساب."
+                    : "Sélectionnez un forfait clinique et complétez le nom du patient."}
+                </p>
+              </div>
+
+              {/* 1-Tap Packages */}
+              <div className="flex flex-wrap gap-2">
+                {DEVIS_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      selectedPresetId === preset.id
+                        ? "bg-anthracite text-ivory"
+                        : "bg-ivory text-anthracite hover:bg-ivory-warm border border-taupe/18"
+                    }`}
+                  >
+                    {isAr ? preset.labelAr : preset.labelFr}
+                  </button>
+                ))}
+              </div>
+
+              {/* Patient Info */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  required
+                  type="text"
+                  value={patientName}
+                  onChange={(e) => setPatientName(e.target.value)}
+                  placeholder={isAr ? "اسم المريض الكامل" : "Nom du patient"}
+                  className="min-w-0 rounded-xl border border-taupe/22 bg-ivory px-3.5 py-2.5 text-xs text-anthracite outline-none focus:border-wood"
+                />
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={patientPhone}
+                  onChange={(e) => setPatientPhone(e.target.value)}
+                  placeholder="0550 00 00 00"
+                  className="min-w-0 rounded-xl border border-taupe/22 bg-ivory px-3.5 py-2.5 text-xs text-anthracite outline-none focus:border-wood"
+                />
+              </div>
+
+              {/* Clean Itemized Lines */}
+              <div className="divide-y divide-taupe/12 rounded-xl border border-taupe/18 bg-ivory/60 px-3.5">
+                {items.map((item, idx) => (
+                  <div
+                    key={`${item.labelFr}-${idx}`}
+                    className="py-3 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <span className="min-w-0 flex-1 text-anthracite">
+                      {isAr ? item.labelAr : item.labelFr}
+                    </span>
+                    <span className="shrink-0 font-medium text-mineral font-mono">
+                      {item.amountDzd.toLocaleString("fr-FR")} DZD
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setItems((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="shrink-0 text-taupe hover:text-emergency cursor-pointer"
+                      aria-label="Supprimer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {showAddLine ? (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={newLabel}
+                    onChange={(e) => setNewLabel(e.target.value)}
+                    placeholder={isAr ? "اسم الخدمة..." : "Intitulé..."}
+                    className="flex-1 min-w-0 rounded-xl border border-taupe/22 bg-white px-3 py-2 text-xs outline-none"
+                  />
+                  <input
+                    type="number"
+                    value={newAmount}
+                    onChange={(e) => setNewAmount(e.target.value)}
+                    placeholder="DZD"
+                    className="w-28 rounded-xl border border-taupe/22 bg-white px-3 py-2 text-xs outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddLine}
+                    className="rounded-xl bg-anthracite px-3.5 py-2 text-xs font-medium text-ivory cursor-pointer"
+                  >
+                    {isAr ? "إضافة" : "Ajouter"}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowAddLine(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-mineral hover:text-wood-dark cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>
+                    {isAr ? "إضافة بند مخصّص" : "Ajouter une ligne personnalisée"}
+                  </span>
+                </button>
+              )}
+
+              {/* Total Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-taupe/15">
+                <div>
+                  <p className="text-[11px] text-ink-muted">
+                    {isAr ? "المجموع التقديري" : "Total estimatif"}
+                  </p>
+                  <p className="editorial-serif text-2xl sm:text-3xl text-anthracite">
+                    {draftTotalDzd.toLocaleString("fr-FR")}{" "}
+                    <span className="text-xs font-sans text-wood-dark">DZD</span>
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || !patientName.trim() || items.length === 0}
+                  className="rounded-full bg-anthracite hover:bg-mineral px-6 py-2.5 text-xs font-semibold text-ivory transition-colors cursor-pointer disabled:opacity-45"
+                >
+                  {isAr ? "إصدار عرض السعر" : "Créer le Devis"}
+                </button>
+              </div>
+            </form>
+
+            {/* Recent Quotes Clean List */}
+            <div className="lg:col-span-5 min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="editorial-serif text-xl text-anthracite">
+                  {isAr ? "العروض الصادرة" : "Devis récents"}
+                </h3>
+                <span className="text-xs text-ink-muted">
+                  {(snapshot.quotesDevis || []).length}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {(snapshot.quotesDevis || []).map((dev) => {
+                  const waDigits = (dev.patientPhone || "").replace(/\D/g, "");
+                  const waIntl = waDigits.startsWith("0")
+                    ? `213${waDigits.slice(1)}`
+                    : waDigits;
+                  return (
+                    <div
+                      key={dev.id}
+                      className="rounded-2xl border border-taupe/16 bg-ivory/75 p-4 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-anthracite truncate">
+                            {dev.patientName}
+                          </p>
+                          <p className="text-[11px] text-ink-muted">
+                            {dev.reference} • {isAr ? dev.poleAr : dev.poleFr}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                            dev.status === "approved"
+                              ? "bg-mineral-tint text-mineral"
+                              : "bg-wood/15 text-wood-dark"
+                          }`}
+                        >
+                          {dev.status === "approved"
+                            ? isAr
+                              ? "معتمد"
+                              : "Approuvé"
+                            : isAr
+                            ? "مُرسل"
+                            : "Envoyé"}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="editorial-serif text-xl text-anthracite">
+                          {dev.totalDzd.toLocaleString("fr-FR")} DZD
+                        </span>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openOfficialDevisPrint(dev, lang)}
+                            className="inline-flex items-center gap-1 rounded-full bg-white border border-taupe/22 px-3 py-1.5 text-[11px] font-medium text-anthracite hover:border-wood cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>PDF</span>
+                          </button>
+                          {waIntl && (
+                            <a
+                              href={`https://wa.me/${waIntl}?text=${encodeURIComponent(
+                                isAr
+                                  ? `السلام عليكم ${dev.patientName}، عرض السعر الرسمي (${dev.reference}) من LBF تيبازة: ${dev.totalDzd.toLocaleString("fr-FR")} دج.`
+                                  : `Bonjour ${dev.patientName}, votre Devis LBF Tipaza (${dev.reference}) : ${dev.totalDzd.toLocaleString("fr-FR")} DZD.`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-mineral text-white hover:bg-mineral-dark"
+                              aria-label="WhatsApp"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                          {dev.status !== "approved" && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                onAction("update_devis_status", {
+                                  id: dev.id,
+                                  status: "approved",
+                                })
+                              }
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-anthracite text-champagne hover:bg-mineral cursor-pointer"
+                              aria-label={isAr ? "اعتماد" : "Approuver"}
+                              title={isAr ? "اعتماد" : "Approuver"}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
     </div>
   );
 }

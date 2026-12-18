@@ -86,48 +86,48 @@ const MODULE_META: Record<
   }
 > = {
   overview: {
-    fr: "Vue Executive & 7 Étages",
-    ar: "النظرة التنفيذية والطوابق الـ 7",
+    fr: "Vue d'ensemble",
+    ar: "نظرة عامة",
     icon: <LayoutDashboard className="w-4 h-4" strokeWidth={1.5} />,
   },
   analytics: {
-    fr: "Analytics & Devis DZD",
+    fr: "Devis & Stats",
     ar: "التحليلات وعروض الأسعار",
     icon: <BarChart3 className="w-4 h-4" strokeWidth={1.5} />,
   },
   appointments: {
-    fr: "Rendez-vous & Dossiers 360°",
-    ar: "المواعيد وملفات 360°",
+    fr: "Rendez-vous",
+    ar: "المواعيد",
     icon: <Calendar className="w-4 h-4" strokeWidth={1.5} />,
   },
   schedule: {
     fr: "Planning & Équipe",
-    ar: "الجدول والطاقم الطبي",
+    ar: "الجدول والطاقم",
     icon: <Clock className="w-4 h-4" strokeWidth={1.5} />,
   },
   beds: {
-    fr: "Suites VIP & Blocs ALVO",
-    ar: "الأجنحة VIP والعمليات ALVO",
+    fr: "Chambres & Blocs",
+    ar: "الغرف والعمليات",
     icon: <BedDouble className="w-4 h-4" strokeWidth={1.5} />,
   },
   pma: {
-    fr: "Centre PMA (Confidentiel)",
-    ar: "مركز PMA السري",
+    fr: "Centre PMA",
+    ar: "مركز PMA",
     icon: <Microscope className="w-4 h-4" strokeWidth={1.5} />,
   },
   diagnostic: {
-    fr: "Diagnostic (-1) & Pharmacie",
-    ar: "المخبر والأشعة والصيدلية",
+    fr: "Labo & Scanner",
+    ar: "المخبر والأشعة",
     icon: <FlaskConical className="w-4 h-4" strokeWidth={1.5} />,
   },
   cms: {
-    fr: "Contenu Site & Avis",
-    ar: "محتوى الموقع والسمعة",
+    fr: "Site Public",
+    ar: "الموقع العام",
     icon: <Globe className="w-4 h-4" strokeWidth={1.5} />,
   },
   security: {
-    fr: "Rôles & Audit Sécurité",
-    ar: "الصلاحيات وسجل الأمان",
+    fr: "Sécurité",
+    ar: "الأمان",
     icon: <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />,
   },
 };
@@ -361,51 +361,42 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* Active Role Card */}
-      <div className="px-4 py-3.5 border-b border-white/10">
-        <div className="p-3 rounded-2xl bg-white/6 border border-white/10 space-y-2">
+      {/* Active Staff Profile + Clean Role Selector */}
+      <div className="px-4 py-4 border-b border-white/8 space-y-2.5">
+        <div className="px-1 space-y-0.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="px-2 py-0.5 rounded-full bg-wood/25 border border-wood/40 text-champagne text-[10px] font-semibold">
-              {lang === "ar" ? roleDef.shortAr : roleDef.shortFr}
-            </span>
-            <span className="w-2 h-2 rounded-full bg-[#7AB3B8]" />
+            <p className="text-xs font-semibold text-ivory truncate">
+              {lang === "ar" ? staff.nameAr : staff.nameFr}
+            </p>
+            <span className="w-2 h-2 rounded-full bg-[#7AB3B8] shrink-0" />
           </div>
-          <p className="text-xs font-semibold text-ivory truncate">
-            {lang === "ar" ? staff.nameAr : staff.nameFr}
-          </p>
-          <p className="text-[10.5px] text-ivory/65 truncate">
+          <p className="text-[11px] text-ivory/55 truncate">
             {lang === "ar" ? staff.floorAr : staff.floorFr}
           </p>
         </div>
 
-        {/* Instant Role Switcher (when demo preview is enabled) */}
-        {demoLoginEnabled && (
-          <div className="mt-2.5 space-y-1.5">
-            <p className="text-[10px] uppercase tracking-wider text-ivory/45 flex items-center gap-1 px-1">
-              <Repeat className="w-3 h-3" />
-              <span>
-                {lang === "ar" ? "تبديل الدور السريع" : "Changer de rôle"}
-              </span>
-            </p>
-            <div className="flex flex-wrap gap-1">
+        {demoLoginEnabled ? (
+          <div className="relative">
+            <Repeat className="w-3.5 h-3.5 text-champagne/80 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              aria-label={lang === "ar" ? "تبديل الدور" : "Changer de rôle"}
+              value={staff.role}
+              onChange={(e) => handleQuickRoleSwitch(e.target.value as AdminRole)}
+              className="w-full ps-8 pe-3 py-2 rounded-xl bg-white/8 hover:bg-white/12 border border-white/12 text-xs font-medium text-champagne outline-none cursor-pointer transition-colors [&>option]:bg-anthracite [&>option]:text-ivory"
+            >
               {(Object.keys(ROLE_DEFINITIONS) as AdminRole[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => handleQuickRoleSwitch(r)}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-medium border transition-colors cursor-pointer ${
-                    staff.role === r
-                      ? "bg-wood text-white border-wood"
-                      : "bg-white/5 hover:bg-white/12 text-ivory/75 border-white/10"
-                  }`}
-                >
+                <option key={r} value={r}>
                   {lang === "ar"
-                    ? ROLE_DEFINITIONS[r].shortAr
-                    : ROLE_DEFINITIONS[r].shortFr}
-                </button>
+                    ? ROLE_DEFINITIONS[r].labelAr
+                    : ROLE_DEFINITIONS[r].labelFr}
+                </option>
               ))}
-            </div>
+            </select>
           </div>
+        ) : (
+          <span className="inline-flex px-2.5 py-0.5 rounded-full bg-wood/20 border border-wood/35 text-champagne text-[10.5px] font-medium">
+            {lang === "ar" ? roleDef.labelAr : roleDef.labelFr}
+          </span>
         )}
       </div>
 
@@ -485,7 +476,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-ivory text-anthracite flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-72 shrink-0 sticky top-0 h-screen border-e border-taupe/20">
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen border-e border-taupe/15">
         {sidebarContent}
       </aside>
 
@@ -645,7 +636,7 @@ export default function AdminDashboardPage() {
         </AnimatePresence>
 
         {/* Active Module Content */}
-        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full min-w-0 mx-auto">
+        <main className="flex-1 px-4 py-5 sm:px-7 sm:py-7 lg:px-10 lg:py-8 max-w-6xl w-full min-w-0 mx-auto">
           {!snapshot ? (
             <div className="py-20 flex justify-center">
               <Loader2 className="w-6 h-6 animate-spin text-wood" />
