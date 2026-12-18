@@ -67,8 +67,6 @@ export async function POST(request: Request) {
     if (!apiKey) {
       return NextResponse.json({
         reply: localIntent.reply,
-        provider: "concierge-local",
-        model: "lbf-knowledge",
         suggestedSpecialtyId: localIntent.suggestedSpecialtyId,
         suggestedDoctorId: localIntent.suggestedDoctorId,
       });
@@ -98,8 +96,6 @@ export async function POST(request: Request) {
     if (!deepseekRes.ok) {
       return NextResponse.json({
         reply: localIntent.reply,
-        provider: "concierge-local",
-        model: "fallback",
         suggestedSpecialtyId: localIntent.suggestedSpecialtyId,
         suggestedDoctorId: localIntent.suggestedDoctorId,
       });
@@ -114,8 +110,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       reply,
-      provider: "deepseek",
-      model,
       suggestedSpecialtyId: localIntent.suggestedSpecialtyId,
       suggestedDoctorId: localIntent.suggestedDoctorId,
     });
@@ -126,8 +120,6 @@ export async function POST(request: Request) {
           lang === "ar"
             ? "لأي مساعدة فورية، استقبال المؤسسة الاستشفائية الخاصة LBF تيبازة في خدمتكم 24/24 سا على الرقم 0550 87 42 42."
             : "Pour toute assistance immédiate, notre accueil LBF Private Hospital est joignable 24/24h au 0550 87 42 42.",
-        provider: "concierge-local",
-        model: "fallback",
       },
       { status: 200 }
     );

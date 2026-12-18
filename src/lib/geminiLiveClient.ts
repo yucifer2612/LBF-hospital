@@ -10,7 +10,8 @@ export type LiveConnectionState =
 export interface GeminiLiveCallbacks {
   onStateChange: (state: LiveConnectionState) => void;
   onVolume: (level: number) => void;
-  onTranscript: (role: "user" | "assistant", text: string) => void;
+  onTranscriptChunk: (role: "user" | "assistant", text: string) => void;
+  onTurnComplete?: () => void;
   onError: (message: string) => void;
 }
 
@@ -64,7 +65,7 @@ function base64Pcm24kToFloat32(base64: string): Float32Array {
   for (let i = 0; i < len; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  const int16 = new Int16Array(bytes.buffer);
+  const int16 = new Int16Array(bytes.buffer, 0, Math.floor(len / 2));
   const float32 = new Float32Array(int16.length);
   for (let i = 0; i < int16.length; i++) {
     float32[i] = int16[i] / 32768;
@@ -76,7 +77,7 @@ const WORKLET_PROCESSOR_CODE = `
 class LbfMicCaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this._buffer = new Float32Array(2048);
+    this._buffer = new Float32Array(1600);
     this._offset = 0;
   }
   process(inputs) {
@@ -96,9 +97,9 @@ registerProcessor("lbf-mic-capture", LbfMicCaptureProcessor);
 `;
 
 /**
- * Real-time bidirectional PCM16 WebSocket client for Google Gemini 4 Live API.
- * Uses AudioWorkletNode (with ScriptProcessorNode fallback) and waits for setupComplete
- * before streaming microphone PCM frames.
+ * Real-time low-latency full-duplex PCM16 WebSocket client for Gemini 4 Live.
+ * Uses native hardware AudioContext + AudioWorkletNode (with ScriptProcessor fallback)
+ * for crisp mobile & desktop audio with natural interruption (barge-in).
  */
 export class GeminiLiveAudioSession {
   private ws: WebSocket | null = null;
@@ -126,33 +127,41 @@ export class GeminiLiveAudioSession {
   public async connect(params: {
     wsUrl: string;
     token: string;
-    model: string;
-    systemInstruction: string;
+    setup: Record<string, unknown>;
+    mediaStream?: MediaStream;
+    inputCtx?: AudioContext;
+    outputCtx?: AudioContext;
   }) {
     this.callbacks.onStateChange("connecting");
     this.micStarted = false;
 
-    try {
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
-    } catch {
-      this.callbacks.onError("microphone_denied");
-      this.callbacks.onStateChange("error");
-      return;
+    if (params.mediaStream) {
+      this.mediaStream = params.mediaStream;
+    } else {
+      try {
+        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch {
+        this.callbacks.onError("microphone_denied");
+        this.callbacks.onStateChange("error");
+        return;
+      }
     }
 
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext })
         .webkitAudioContext;
-    this.inputCtx = new AudioCtx();
-    this.outputCtx = new AudioCtx({ sampleRate: 24000 });
+
+    // Use pre-unlocked or native hardware sample rate AudioContext so iOS/Android resamples smoothly
+    this.inputCtx = params.inputCtx || new AudioCtx();
+    this.outputCtx = params.outputCtx || new AudioCtx();
     if (this.inputCtx.state === "suspended") {
       await this.inputCtx.resume().catch(() => {});
     }
@@ -169,34 +178,14 @@ export class GeminiLiveAudioSession {
 
     this.ws.onopen = () => {
       if (!this.ws) return;
-      const setupFrame = {
-        setup: {
-          model: `models/${params.model}`,
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: "Aoede",
-                },
-              },
-            },
-          },
-          systemInstruction: {
-            parts: [{ text: params.systemInstruction }],
-          },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-        },
-      };
-      this.ws.send(JSON.stringify(setupFrame));
+      // Send exact setup object matching the constrained ephemeral token
+      this.ws.send(JSON.stringify({ setup: params.setup }));
 
-      // Fallback start if server doesn't emit setupComplete within 1.8s
       this.setupTimer = window.setTimeout(() => {
         if (!this.micStarted && this.ws?.readyState === WebSocket.OPEN) {
           void this.beginListening();
         }
-      }, 1800);
+      }, 2200);
     };
 
     this.ws.onmessage = async (event) => {
@@ -238,25 +227,31 @@ export class GeminiLiveAudioSession {
           this.callbacks.onStateChange("listening");
         }
 
-        if (sc.inputTranscription?.text?.trim()) {
-          this.callbacks.onTranscript("user", sc.inputTranscription.text.trim());
+        if (sc.inputTranscription?.text) {
+          this.callbacks.onTranscriptChunk("user", sc.inputTranscription.text);
         }
-        if (sc.outputTranscription?.text?.trim()) {
-          this.callbacks.onTranscript(
+        if (sc.outputTranscription?.text) {
+          this.callbacks.onTranscriptChunk(
             "assistant",
-            sc.outputTranscription.text.trim()
+            sc.outputTranscription.text
           );
         }
 
         const parts = sc.modelTurn?.parts || [];
         for (const part of parts) {
-          if (part.inlineData?.data && part.inlineData.mimeType?.includes("pcm")) {
+          if (
+            part.inlineData?.data &&
+            part.inlineData.mimeType?.includes("pcm")
+          ) {
             this.queueAudioChunk(part.inlineData.data);
           }
         }
 
-        if (sc.turnComplete && this.activeSources.length === 0) {
-          this.callbacks.onStateChange("listening");
+        if (sc.turnComplete) {
+          this.callbacks.onTurnComplete?.();
+          if (this.activeSources.length === 0) {
+            this.callbacks.onStateChange("listening");
+          }
         }
       } catch {
         // Ignore malformed partial frames
@@ -319,7 +314,6 @@ export class GeminiLiveAudioSession {
     if (!this.inputCtx || !this.mediaStream) return;
     const source = this.inputCtx.createMediaStreamSource(this.mediaStream);
 
-    // Prefer modern low-latency AudioWorkletNode (clean audio on iOS Safari & Chrome)
     if (typeof AudioWorkletNode !== "undefined" && this.inputCtx.audioWorklet) {
       try {
         const blob = new Blob([WORKLET_PROCESSOR_CODE], {
@@ -332,7 +326,6 @@ export class GeminiLiveAudioSession {
           if (ev.data) this.handleAudioFrame(ev.data);
         };
         source.connect(node);
-        // Connect silently via zero-gain node so Safari keeps processing without feedback
         const silentGain = this.inputCtx.createGain();
         silentGain.gain.value = 0;
         node.connect(silentGain);
@@ -340,11 +333,11 @@ export class GeminiLiveAudioSession {
         this.workletNode = node;
         return;
       } catch {
-        // Gracefully fall back to ScriptProcessorNode below
+        // Fall back to ScriptProcessorNode below
       }
     }
 
-    const processor = this.inputCtx.createScriptProcessor(4096, 1, 1);
+    const processor = this.inputCtx.createScriptProcessor(2048, 1, 1);
     this.legacyProcessor = processor;
     processor.onaudioprocess = (ev) => {
       this.handleAudioFrame(ev.inputBuffer.getChannelData(0));
@@ -355,6 +348,9 @@ export class GeminiLiveAudioSession {
 
   private queueAudioChunk(base64Pcm: string) {
     if (!this.outputCtx) return;
+    if (this.outputCtx.state === "suspended") {
+      this.outputCtx.resume().catch(() => {});
+    }
     const float32 = base64Pcm24kToFloat32(base64Pcm);
     const buffer = this.outputCtx.createBuffer(1, float32.length, 24000);
     buffer.getChannelData(0).set(float32);
@@ -364,19 +360,20 @@ export class GeminiLiveAudioSession {
     src.connect(this.outputCtx.destination);
 
     const now = this.outputCtx.currentTime;
-    const startAt = Math.max(now, this.nextPlayTime);
+    const startAt =
+      this.nextPlayTime < now ? now + 0.025 : this.nextPlayTime;
     src.start(startAt);
     this.nextPlayTime = startAt + buffer.duration;
 
     this.activeSources.push(src);
     this.callbacks.onStateChange("speaking");
-    this.callbacks.onVolume(0.65);
+    this.callbacks.onVolume(0.68);
 
     src.onended = () => {
       this.activeSources = this.activeSources.filter((s) => s !== src);
       if (this.activeSources.length === 0) {
         this.callbacks.onStateChange("listening");
-        this.callbacks.onVolume(0.1);
+        this.callbacks.onVolume(0.12);
       }
     };
   }

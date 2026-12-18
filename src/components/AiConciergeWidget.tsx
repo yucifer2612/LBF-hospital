@@ -183,10 +183,10 @@ export function AiConciergeWidget({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
-  // LBF Care Voice Concierge state
+  // LBF Care Voice Concierge state (Gemini 4 Live real-time full-duplex WebSocket)
   const liveSessionRef = useRef<GeminiLiveAudioSession | null>(null);
   const speechRecRef = useRef<SpeechRecognitionInstance | null>(null);
-  const cachedVoiceModeRef = useRef<"unknown" | "live" | "express">("unknown");
+  const activeVoiceTurnClosedRef = useRef<boolean>(true);
   const [voiceState, setVoiceState] = useState<LiveConnectionState>("idle");
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [voiceVolume, setVoiceVolume] = useState(0);
@@ -487,46 +487,100 @@ export function AiConciergeWidget({
 
   const startVoiceCall = async () => {
     setVoiceStatusNote(null);
-
-    // If we already detected Express REST mode, start listening immediately with 0ms roundtrip delay!
-    if (cachedVoiceModeRef.current === "express") {
-      startVoiceConversationTurn();
-      return;
-    }
-
     setVoiceState("connecting");
+    activeVoiceTurnClosedRef.current = true;
+
+    // Synchronously unlock AudioContext inside user tap gesture (critical for iOS Safari & mobile browsers)
+    const AudioCtx =
+      typeof window !== "undefined"
+        ? window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext
+        : undefined;
+    const preInputCtx = AudioCtx ? new AudioCtx() : undefined;
+    const preOutputCtx = AudioCtx ? new AudioCtx() : undefined;
+    preInputCtx?.resume().catch(() => {});
+    preOutputCtx?.resume().catch(() => {});
+
+    const releasePreResources = (stream?: MediaStream | null) => {
+      stream?.getTracks().forEach((t) => t.stop());
+      preInputCtx?.close().catch(() => {});
+      preOutputCtx?.close().catch(() => {});
+    };
 
     try {
-      const tokenRes = await fetch("/api/gemini-live/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang }),
-      });
+      // Fetch ephemeral token and open microphone in parallel for minimal startup latency
+      const [tokenResult, micResult] = await Promise.allSettled([
+        fetch("/api/gemini-live/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lang }),
+        }).then(
+          (r) =>
+            r.json() as Promise<{
+              configured?: boolean;
+              token?: string;
+              wsUrl?: string;
+              setup?: Record<string, unknown>;
+            }>
+        ),
+        navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        }),
+      ]);
 
-      const tokenData = (await tokenRes.json()) as {
-        configured?: boolean;
-        token?: string;
-        wsUrl?: string;
-        model?: string;
-        systemInstruction?: string;
-      };
+      if (micResult.status === "rejected") {
+        releasePreResources(null);
+        setVoiceState("error");
+        setVoiceStatusNote(
+          lang === "ar"
+            ? "يرجى السماح للمتصفح باستخدام الميكروفون للتحدث مباشرة."
+            : "Veuillez autoriser l'accès au microphone dans votre navigateur."
+        );
+        return;
+      }
+
+      const mediaStream = micResult.value;
+      const tokenData =
+        tokenResult.status === "fulfilled" ? tokenResult.value : {};
 
       if (
         tokenData.configured &&
         tokenData.token &&
         tokenData.wsUrl &&
-        tokenData.model &&
-        tokenData.systemInstruction
+        tokenData.setup
       ) {
-        cachedVoiceModeRef.current = "live";
         const session = new GeminiLiveAudioSession({
           onStateChange: (s) => setVoiceState(s),
           onVolume: (v) => setVoiceVolume(v),
-          onTranscript: (role, text) => {
-            setVoiceTranscripts((prev) => [
-              ...prev.slice(-12),
-              { id: `${role}-${Date.now()}-${Math.random()}`, role, text },
-            ]);
+          onTranscriptChunk: (role, chunk) => {
+            if (!chunk) return;
+            setVoiceTranscripts((prev) => {
+              const last = prev[prev.length - 1];
+              if (last && last.role === role && !activeVoiceTurnClosedRef.current) {
+                return [
+                  ...prev.slice(0, -1),
+                  { ...last, text: `${last.text}${chunk}` },
+                ];
+              }
+              activeVoiceTurnClosedRef.current = false;
+              return [
+                ...prev.slice(-10),
+                {
+                  id: `${role}-${Date.now()}-${Math.random()}`,
+                  role,
+                  text: chunk.trimStart(),
+                },
+              ];
+            });
+          },
+          onTurnComplete: () => {
+            activeVoiceTurnClosedRef.current = true;
           },
           onError: (err) => {
             if (err === "microphone_denied") {
@@ -536,7 +590,6 @@ export function AiConciergeWidget({
                   : "Veuillez autoriser l'accès au microphone dans votre navigateur."
               );
             } else {
-              cachedVoiceModeRef.current = "express";
               startVoiceConversationTurn();
             }
           },
@@ -545,15 +598,17 @@ export function AiConciergeWidget({
         await session.connect({
           wsUrl: tokenData.wsUrl,
           token: tokenData.token,
-          model: tokenData.model,
-          systemInstruction: tokenData.systemInstruction,
+          setup: tokenData.setup,
+          mediaStream,
+          inputCtx: preInputCtx,
+          outputCtx: preOutputCtx,
         });
       } else {
-        cachedVoiceModeRef.current = "express";
+        releasePreResources(mediaStream);
         startVoiceConversationTurn();
       }
     } catch {
-      cachedVoiceModeRef.current = "express";
+      releasePreResources(null);
       startVoiceConversationTurn();
     }
   };
