@@ -108,19 +108,35 @@ function FormattedChatContent({
           );
         }
 
-        // Render markdown bullets (- item or • item or * item) with subtle mineral dot
+        // Render clean bullets (• / - / *) with subtle mineral dot & structured "Label : detail" typography
         const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
         if (bulletMatch) {
+          const bodyText = bulletMatch[1];
+          const colonIdx = bodyText.indexOf(":");
+          const hasShortLabel = colonIdx > 0 && colonIdx <= 42;
           return (
-            <div key={idx} className="flex items-start gap-2 ps-0.5">
+            <div key={idx} className="flex items-start gap-2.5 ps-0.5 py-0.5">
               <span
                 aria-hidden="true"
                 className={`w-1.5 h-1.5 rounded-full mt-[7px] shrink-0 ${
                   isUser ? "bg-champagne" : "bg-mineral"
                 }`}
               />
-              <span className="flex-1">
-                {renderInlineTokens(bulletMatch[1], isUser)}
+              <span className="flex-1 leading-relaxed">
+                {hasShortLabel ? (
+                  <>
+                    <strong
+                      className={`font-semibold ${
+                        isUser ? "text-ivory" : "text-anthracite"
+                      }`}
+                    >
+                      {bodyText.slice(0, colonIdx).replace(/\*/g, "").trim()} :
+                    </strong>{" "}
+                    {renderInlineTokens(bodyText.slice(colonIdx + 1).trim(), isUser)}
+                  </>
+                ) : (
+                  renderInlineTokens(bodyText, isUser)
+                )}
               </span>
             </div>
           );
@@ -170,6 +186,7 @@ export function AiConciergeWidget({
   // LBF Care Voice Concierge state
   const liveSessionRef = useRef<GeminiLiveAudioSession | null>(null);
   const speechRecRef = useRef<SpeechRecognitionInstance | null>(null);
+  const cachedVoiceModeRef = useRef<"unknown" | "live" | "express">("unknown");
   const [voiceState, setVoiceState] = useState<LiveConnectionState>("idle");
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [voiceVolume, setVoiceVolume] = useState(0);
@@ -177,6 +194,48 @@ export function AiConciergeWidget({
   const [voiceTranscripts, setVoiceTranscripts] = useState<
     { id: string; role: "user" | "assistant"; text: string }[]
   >([]);
+
+  // Pre-warm available natural browser voices so first spoken turn uses the clearest neural voice
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.getVoices();
+  }, []);
+
+  const pickNaturalVoice = useCallback(
+    (targetLang: "fr" | "ar"): SpeechSynthesisVoice | null => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        return null;
+      }
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices.length) return null;
+
+      const preferred =
+        targetLang === "ar"
+          ? ["google العربية", "salma", "laila", "maged", "hoda", "naayf", "ar-"]
+          : [
+              "google français",
+              "denise",
+              "henri",
+              "audrey",
+              "amelie",
+              "thomas",
+              "hortense",
+              "fr-fr",
+              "fr-",
+            ];
+
+      for (const hint of preferred) {
+        const found = voices.find(
+          (v) =>
+            v.name.toLowerCase().includes(hint) ||
+            v.lang.toLowerCase().startsWith(hint)
+        );
+        if (found) return found;
+      }
+      return null;
+    },
+    []
+  );
 
   useEffect(() => {
     setTab(initialTab);
@@ -380,13 +439,24 @@ export function AiConciergeWidget({
           if ("speechSynthesis" in window) {
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(replyText);
-            utter.lang = lang === "ar" ? "ar-SA" : "fr-FR";
-            utter.rate = 0.98;
+            const bestVoice = pickNaturalVoice(lang);
+            if (bestVoice) {
+              utter.voice = bestVoice;
+              utter.lang = bestVoice.lang;
+            } else {
+              utter.lang = lang === "ar" ? "ar-SA" : "fr-FR";
+            }
+            utter.rate = lang === "ar" ? 1.06 : 1.08;
+            utter.pitch = 1.02;
             utter.onstart = () => {
               setVoiceState("speaking");
               setVoiceVolume(0.72);
             };
             utter.onend = () => {
+              setVoiceState("idle");
+              setVoiceVolume(0);
+            };
+            utter.onerror = () => {
               setVoiceState("idle");
               setVoiceVolume(0);
             };
@@ -413,10 +483,17 @@ export function AiConciergeWidget({
     };
 
     rec.start();
-  }, [lang]);
+  }, [lang, pickNaturalVoice]);
 
   const startVoiceCall = async () => {
     setVoiceStatusNote(null);
+
+    // If we already detected Express REST mode, start listening immediately with 0ms roundtrip delay!
+    if (cachedVoiceModeRef.current === "express") {
+      startVoiceConversationTurn();
+      return;
+    }
+
     setVoiceState("connecting");
 
     try {
@@ -441,6 +518,7 @@ export function AiConciergeWidget({
         tokenData.model &&
         tokenData.systemInstruction
       ) {
+        cachedVoiceModeRef.current = "live";
         const session = new GeminiLiveAudioSession({
           onStateChange: (s) => setVoiceState(s),
           onVolume: (v) => setVoiceVolume(v),
@@ -458,6 +536,7 @@ export function AiConciergeWidget({
                   : "Veuillez autoriser l'accès au microphone dans votre navigateur."
               );
             } else {
+              cachedVoiceModeRef.current = "express";
               startVoiceConversationTurn();
             }
           },
@@ -470,9 +549,11 @@ export function AiConciergeWidget({
           systemInstruction: tokenData.systemInstruction,
         });
       } else {
+        cachedVoiceModeRef.current = "express";
         startVoiceConversationTurn();
       }
     } catch {
+      cachedVoiceModeRef.current = "express";
       startVoiceConversationTurn();
     }
   };

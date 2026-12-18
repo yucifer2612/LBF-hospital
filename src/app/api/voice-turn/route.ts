@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Transcript required" }, { status: 400 });
     }
 
-    const voicePrompt = `${buildLbfSystemPrompt(lang)}\n\nIMPORTANT MODE VOCAL : Réponds en 2 à 3 phrases naturelles, fluides et chaleureuses adaptées à l'écoute orale, sans markdown, sans astérisques et sans listes à puces.`;
+    const voicePrompt = `${buildLbfSystemPrompt(lang)}\n\nIMPORTANT MODE VOCAL : Réponds en 1 à 2 phrases très courtes, légères et naturelles à l'oral (maximum 35 mots). Aucun symbole, aucune liste, aucun astérisque.`;
     const localIntent = generateLocalConciergeReply(transcript, lang);
 
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -51,6 +51,7 @@ export async function POST(request: Request) {
             "Content-Type": "application/json",
             "x-goog-api-key": geminiKey,
           },
+          signal: AbortSignal.timeout(4500),
           body: JSON.stringify({
             systemInstruction: {
               parts: [{ text: voicePrompt }],
@@ -62,8 +63,11 @@ export async function POST(request: Request) {
               },
             ],
             generationConfig: {
-              temperature: 0.4,
-              maxOutputTokens: 260,
+              temperature: 0.35,
+              maxOutputTokens: 130,
+              thinkingConfig: {
+                thinkingBudget: 0,
+              },
             },
           }),
         });
@@ -77,7 +81,8 @@ export async function POST(request: Request) {
           const reply = gData.candidates?.[0]?.content?.parts
             ?.map((p) => p.text || "")
             .join(" ")
-            .replace(/[*#_`]/g, "")
+            .replace(/[*#_`•]/g, "")
+            .replace(/\s+/g, " ")
             .trim();
 
           if (reply) {
@@ -102,14 +107,15 @@ export async function POST(request: Request) {
             "Content-Type": "application/json",
             Authorization: `Bearer ${deepseekKey}`,
           },
+          signal: AbortSignal.timeout(4500),
           body: JSON.stringify({
             model: process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat",
             messages: [
               { role: "system", content: voicePrompt },
               { role: "user", content: transcript },
             ],
-            temperature: 0.4,
-            max_tokens: 260,
+            temperature: 0.35,
+            max_tokens: 130,
             stream: false,
           }),
         });

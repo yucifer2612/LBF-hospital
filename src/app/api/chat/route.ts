@@ -13,6 +13,19 @@ interface IncomingMessage {
   content: string;
 }
 
+function sanitizeConciergeReply(raw: string): string {
+  return raw
+    .replace(/\r\n/g, "\n")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|\s)\*([^*\n]+)\*(?=\s|[.,:;!?]|$)/g, "$1$2")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^\s*[-*]\s+/gm, "• ")
+    .replace(/\*\*/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export async function POST(request: Request) {
   let lang: "fr" | "ar" = "fr";
   try {
@@ -75,8 +88,8 @@ export async function POST(request: Request) {
             { role: "system", content: buildLbfSystemPrompt(lang) },
             ...messages,
           ],
-          temperature: 0.4,
-          max_tokens: 550,
+          temperature: 0.35,
+          max_tokens: 280,
           stream: false,
         }),
       }
@@ -95,8 +108,9 @@ export async function POST(request: Request) {
     const data = (await deepseekRes.json()) as {
       choices?: { message?: { content?: string } }[];
     };
-    const reply =
+    const rawReply =
       data.choices?.[0]?.message?.content?.trim() || localIntent.reply;
+    const reply = sanitizeConciergeReply(rawReply);
 
     return NextResponse.json({
       reply,
