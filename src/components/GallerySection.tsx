@@ -21,6 +21,7 @@ import {
 } from "@/data/hospitalData";
 import { HOSPITALITY_TIERS } from "@/data/conciergeData";
 import { SafeImage } from "./SafeImage";
+import { LuxuryCarouselRail } from "./LuxuryCarouselRail";
 import {
   APPLE_EASE,
   Reveal,
@@ -159,12 +160,12 @@ export function GallerySection() {
           </h2>
         </Reveal>
 
-        {/* Linear-Style Sliding Pill Tabs */}
-        <div className="mt-10 flex justify-center">
+        {/* Linear-Style Sliding Pill Tabs with Soft Edge Fade */}
+        <div className="mt-7 sm:mt-10 flex justify-center">
           <div
             role="tablist"
             aria-label={lang === "ar" ? "فئات المعرض" : "Visite de la clinique"}
-            className="inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-taupe/20 shadow-[0_2px_12px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar"
+            className="inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-taupe/20 shadow-[0_2px_12px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar lbf-scroll-fade"
           >
             {allTabs.map((tab) => {
               const active = tab.id === activeTab;
@@ -174,11 +175,16 @@ export function GallerySection() {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => {
+                  onClick={(e) => {
                     setActiveTab(tab.id);
                     setLightboxIndex(null);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
                   }}
-                  className={`relative z-10 px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`relative z-10 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active ? "text-ivory" : "text-ink-muted hover:text-anthracite"
                   }`}
                 >
@@ -303,35 +309,36 @@ export function GallerySection() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.28, ease: APPLE_EASE }}
-                className="space-y-8"
+                className="space-y-6 sm:space-y-8"
               >
-                {/* Mobile swipe affordance */}
-                <div className="md:hidden -mb-5 flex items-center justify-between text-[11px] text-taupe-dark px-0.5">
-                  <span>
-                    {lang === "ar"
-                      ? `اسحب لاستكشاف ${visibleItems.length} صور (اضغط للتكبير)`
-                      : `Glissez les ${visibleItems.length} vues (touchez pour agrandir)`}
-                  </span>
-                  <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span>
-                </div>
-
-                {/* Museum-Grade Featured-Hero Mosaic (Desktop) / 82vw Horizontal Snap-Rail (Mobile) */}
-                <div className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-3.5 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar md:grid-cols-2 lg:grid-cols-3">
-                  {visibleItems.map((item, idx) => {
+                {/* Museum-Grade Featured-Hero Mosaic (Desktop) / Apple Auto-Glide Depth Carousel (Mobile) */}
+                <LuxuryCarouselRail
+                  items={visibleItems}
+                  getKey={(item) => item.id}
+                  resetKey={activeTab}
+                  desktopBreakpoint="md"
+                  cardWidthClass="w-[84vw] max-w-[360px]"
+                  desktopGridClass="gap-3.5 md:gap-5 md:grid-cols-2 lg:grid-cols-3"
+                  getCardDesktopClass={(item) =>
+                    item.featured ? "md:col-span-2 lg:col-span-2" : ""
+                  }
+                  autoPlayMs={5400}
+                  tone="light"
+                  ariaLabel={
+                    lang === "ar" ? "معرض صور العيادة" : "Galerie photo LBF"
+                  }
+                  renderItem={(item, idx) => {
                     const isFeatured = Boolean(item.featured);
                     return (
                       <button
-                        key={item.id}
                         type="button"
                         onClick={() => setLightboxIndex(idx)}
-                        className={`w-[82vw] max-w-[340px] md:w-auto md:max-w-none shrink-0 snap-center group lbf-card rounded-2xl overflow-hidden text-start flex flex-col cursor-pointer transition-all hover:border-taupe/45 hover:shadow-[0_16px_38px_rgba(27,31,38,0.08)] ${
-                          isFeatured ? "md:col-span-2 lg:col-span-2" : ""
-                        }`}
+                        className="group h-full w-full lbf-card rounded-2xl overflow-hidden text-start flex flex-col cursor-pointer transition-all hover:border-taupe/45 hover:shadow-[0_16px_38px_rgba(27,31,38,0.08)]"
                       >
                         <div
-                          className={`relative w-full overflow-hidden bg-stone ${
+                          className={`relative w-full h-full overflow-hidden bg-stone ${
                             isFeatured
-                              ? "aspect-[16/10] lg:aspect-[16/9]"
+                              ? "aspect-[4/3] md:aspect-[16/10] lg:aspect-[16/9]"
                               : "aspect-[4/3]"
                           }`}
                         >
@@ -341,7 +348,7 @@ export function GallerySection() {
                             objectPosition={item.objectPosition || "center"}
                             className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-anthracite/65 via-transparent to-transparent" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-anthracite/72 via-anthracite/10 to-transparent" />
 
                           <span className="absolute top-3.5 start-3.5 px-3 py-1 rounded-full bg-anthracite/75 backdrop-blur-md text-[11px] font-medium text-ivory border border-white/14">
                             {t(item.tag)}
@@ -350,28 +357,37 @@ export function GallerySection() {
                           <div className="absolute bottom-3.5 inset-x-4 flex items-end justify-between gap-3">
                             <h3
                               className={`heading-sans font-semibold text-ivory leading-snug ${
-                                isFeatured ? "text-base sm:text-lg" : "text-sm"
+                                isFeatured ? "text-sm sm:text-lg" : "text-sm"
                               }`}
                             >
                               {t(item.title)}
                             </h3>
-                            <span className="w-8 h-8 rounded-full bg-white/90 text-anthracite flex items-center justify-center shrink-0 group-hover:bg-wood group-hover:text-white transition-colors">
+                            <span className="w-8 h-8 rounded-full bg-white/92 text-anthracite flex items-center justify-center shrink-0 group-hover:bg-wood group-hover:text-white transition-colors">
                               <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                             </span>
                           </div>
                         </div>
                       </button>
                     );
-                  })}
-                </div>
+                  }}
+                />
 
-                {/* Concise Hospitality Tier Strip shown ONLY inside the Hébergement VIP Tab (zero duplicate section!) */}
+                {/* Concise Hospitality Tier Strip shown ONLY inside the Hébergement VIP Tab */}
                 {activeTab === "hebergement" && (
-                  <div className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-3.5 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar md:grid-cols-3 pt-2">
-                    {HOSPITALITY_TIERS.map((tier) => (
+                  <LuxuryCarouselRail
+                    items={HOSPITALITY_TIERS}
+                    getKey={(tier) => tier.id}
+                    desktopBreakpoint="md"
+                    cardWidthClass="w-[82vw] max-w-[330px]"
+                    desktopGridClass="gap-3.5 md:gap-5 md:grid-cols-3 pt-2"
+                    autoPlayMs={6200}
+                    tone="light"
+                    ariaLabel={
+                      lang === "ar" ? "فئات الإقامة VIP" : "Gammes d'hébergement VIP"
+                    }
+                    renderItem={(tier) => (
                       <div
-                        key={tier.id}
-                        className={`w-[82vw] max-w-[330px] md:w-auto md:max-w-none shrink-0 snap-center rounded-2xl p-5 sm:p-6 border ${
+                        className={`h-full rounded-2xl p-5 sm:p-6 border ${
                           tier.highlight
                             ? "bg-anthracite text-ivory border-wood/40"
                             : "bg-white text-anthracite border-taupe/20"
@@ -405,8 +421,8 @@ export function GallerySection() {
                           ))}
                         </ul>
                       </div>
-                    ))}
-                  </div>
+                    )}
+                  />
                 )}
               </motion.div>
             )}

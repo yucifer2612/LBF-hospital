@@ -71,16 +71,23 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
         </Reveal>
         <ArchitecturalRule />
 
-        {/* Linear-Style Sliding Category Tabs */}
+        {/* Linear-Style Sliding Category Tabs with Soft Edge Fade */}
         <div className="mt-7 flex">
-          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-taupe/20 overflow-x-auto max-w-full no-scrollbar">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-taupe/20 overflow-x-auto max-w-full no-scrollbar lbf-scroll-fade">
             {FAQ_CATEGORIES.map((cat) => {
               const active = cat.id === activeCategory;
               return (
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => handleCategoryChange(cat.id)}
+                  onClick={(e) => {
+                    handleCategoryChange(cat.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
+                  }}
                   className={`relative z-10 px-4 py-2 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active ? "text-ivory" : "text-ink-muted hover:text-anthracite"
                   }`}

@@ -192,6 +192,63 @@ html[lang="ar"] .heading-sans {
   display: none;
 }
 
+/* Apple-style animated progress fill for LuxuryCarouselRail active capsule */
+@keyframes lbfPillFill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+.lbf-pill-fill {
+  animation: lbfPillFill var(--pill-duration, 5800ms) linear forwards;
+}
+
+/* Soft edge fade mask for horizontally scrollable pill bars on mobile/tablet (iOS style) */
+@media (max-width: 1023px) {
+  .lbf-scroll-fade {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      black 12px,
+      black calc(100% - 18px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      black 12px,
+      black calc(100% - 18px),
+      transparent 100%
+    );
+  }
+}
+
+/* Ultra-calm continuous marquee for medical tech partners on mobile */
+@keyframes lbfMarquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.lbf-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: lbfMarquee 28s linear infinite;
+}
+.lbf-marquee-track:hover,
+.lbf-marquee-track:active {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lbf-marquee-track {
+    animation: none !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

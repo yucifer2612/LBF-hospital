@@ -25,6 +25,7 @@ import {
 } from "@/data/conciergeData";
 import { HOSPITAL_INFO, type SpecialtyId } from "@/data/hospitalData";
 import { SafeImage } from "./SafeImage";
+import { LuxuryCarouselRail } from "./LuxuryCarouselRail";
 import { APPLE_EASE, Reveal, SegmentedTabPill } from "./MotionPrimitives";
 
 interface PatientHubSectionProps {
@@ -138,12 +139,12 @@ export function PatientHubSection({
           </p>
         </Reveal>
 
-        {/* Linear-Style Sliding Pill Segmented Control */}
-        <div className="mt-10 flex justify-center">
+        {/* Linear-Style Sliding Pill Segmented Control with Soft Edge Fade */}
+        <div className="mt-7 sm:mt-10 flex justify-center">
           <div
             role="tablist"
             aria-label={lang === "ar" ? "أدوات المريض" : "Outils du parcours patient"}
-            className="inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-taupe/20 shadow-[0_2px_12px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar"
+            className="inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-taupe/20 shadow-[0_2px_12px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar lbf-scroll-fade"
           >
             {tabs.map((tab) => {
               const active = tab.id === activeTab;
@@ -154,8 +155,15 @@ export function PatientHubSection({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative z-10 inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  onClick={(e) => {
+                    setActiveTab(tab.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
+                  }}
+                  className={`relative z-10 inline-flex items-center gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? "text-ivory"
                       : "text-ink-muted hover:text-anthracite"
@@ -186,23 +194,30 @@ export function PatientHubSection({
                 transition={{ duration: 0.28, ease: APPLE_EASE }}
                 className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
               >
-                {/* Mobile compact horizontal pill rail (< lg) so recommended doctor card appears immediately below! */}
+                {/* Mobile compact horizontal pill rail (< lg) with crisp shortLabels & auto-centering */}
                 <div className="lg:col-span-6">
-                  <div className="lg:hidden flex items-center gap-2 overflow-x-auto -mx-4 px-4 pb-2 no-scrollbar">
+                  <div className="lg:hidden flex items-center gap-2 overflow-x-auto -mx-4 px-4 pb-2 no-scrollbar lbf-scroll-fade">
                     {CARE_PATHWAYS.map((path) => {
                       const active = path.id === selectedPathId;
                       return (
                         <button
                           key={path.id}
                           type="button"
-                          onClick={() => setSelectedPathId(path.id)}
-                          className={`shrink-0 px-4 py-2.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                          onClick={(e) => {
+                            setSelectedPathId(path.id);
+                            e.currentTarget.scrollIntoView({
+                              behavior: "smooth",
+                              inline: "center",
+                              block: "nearest",
+                            });
+                          }}
+                          className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                             active
-                              ? "bg-anthracite text-ivory border-anthracite"
+                              ? "bg-anthracite text-ivory border-anthracite shadow-[0_6px_16px_rgba(27,31,38,0.14)]"
                               : "bg-white text-anthracite border-taupe/22"
                           }`}
                         >
-                          {t(path.label)}
+                          {t(path.shortLabel)}
                         </button>
                       );
                     })}
@@ -246,18 +261,18 @@ export function PatientHubSection({
                   </div>
                 </div>
 
-                <div className="lg:col-span-6 lbf-card rounded-3xl p-6 sm:p-8 space-y-6">
-                  <div className="flex items-center justify-between gap-3 pb-4 border-b border-taupe/16 text-xs">
+                <div className="lg:col-span-6 lbf-card rounded-3xl p-5 sm:p-8 space-y-4 sm:space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 sm:pb-4 border-b border-taupe/16 text-[11.5px] sm:text-xs">
                     <span className="font-semibold text-wood-dark">
                       {lang === "ar" ? "الطبيب والقطب المقترح" : "Orientation Recommandée"}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-taupe-dark">
-                      <Building2 className="w-3.5 h-3.5 text-mineral" strokeWidth={1.5} />
-                      {t(activePath.floor)}
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-ivory border border-taupe/18 text-taupe-dark">
+                      <Building2 className="w-3 h-3 text-mineral shrink-0" strokeWidth={1.6} />
+                      <span className="truncate">{t(activePath.floor)}</span>
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-3.5 sm:gap-4">
                     <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-taupe/22 shrink-0 bg-stone">
                       <SafeImage
                         src={activePath.recommendedDoctorImage}
@@ -266,17 +281,17 @@ export function PatientHubSection({
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="min-w-0 space-y-1">
-                      <h3 className="editorial-serif text-2xl text-anthracite leading-snug">
+                    <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                      <h3 className="editorial-serif text-xl sm:text-2xl text-anthracite leading-tight">
                         {t(activePath.recommendedDoctorName)}
                       </h3>
-                      <p className="text-xs text-ink-muted leading-snug">
+                      <p className="text-[11.5px] sm:text-xs text-ink-muted leading-snug">
                         {t(activePath.recommendedDoctorRole)}
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-xs sm:text-[13.5px] text-ink-muted leading-relaxed bg-ivory/80 rounded-2xl p-4 border border-taupe/15">
+                  <p className="text-xs sm:text-[13.5px] text-ink-muted leading-relaxed bg-ivory/80 rounded-2xl p-3.5 sm:p-4 border border-taupe/15">
                     {t(activePath.prepSummary)}
                   </p>
 
@@ -328,59 +343,71 @@ export function PatientHubSection({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.28, ease: APPLE_EASE }}
-                className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-4 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar md:grid-cols-2 lg:grid-cols-4"
               >
-                {CHECKUP_PACKAGES.map((pkg) => (
-                  <article
-                    key={pkg.id}
-                    className="w-[82vw] max-w-[320px] md:w-auto md:max-w-none shrink-0 snap-center lbf-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 sm:gap-6 hover:border-taupe/40 transition-colors"
-                  >
-                    <div className="space-y-4">
-                      <span className="inline-block text-[11px] font-medium text-wood-dark">
-                        {t(pkg.badge)}
-                      </span>
-                      <div className="space-y-1.5">
-                        <h3 className="heading-sans text-[17px] font-semibold text-anthracite leading-snug">
-                          {t(pkg.title)}
-                        </h3>
-                        <p className="text-xs text-ink-muted leading-relaxed">
-                          {t(pkg.subtitle)}
-                        </p>
+                <LuxuryCarouselRail
+                  items={CHECKUP_PACKAGES}
+                  getKey={(pkg) => pkg.id}
+                  desktopBreakpoint="md"
+                  cardWidthClass="w-[82vw] max-w-[325px]"
+                  desktopGridClass="gap-4 md:gap-5 md:grid-cols-2 lg:grid-cols-4"
+                  autoPlayMs={6000}
+                  tone="light"
+                  ariaLabel={
+                    lang === "ar" ? "باقات الفحص الشامل" : "Bilans Check-Up LBF"
+                  }
+                  renderItem={(pkg) => (
+                    <article className="h-full lbf-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 sm:gap-6 hover:border-taupe/40 transition-colors">
+                      <div className="space-y-4">
+                        <span className="inline-block text-[11px] font-medium text-wood-dark">
+                          {t(pkg.badge)}
+                        </span>
+                        <div className="space-y-1.5">
+                          <h3 className="heading-sans text-[17px] font-semibold text-anthracite leading-snug">
+                            {t(pkg.title)}
+                          </h3>
+                          <p className="text-xs text-ink-muted leading-relaxed">
+                            {t(pkg.subtitle)}
+                          </p>
+                        </div>
+                        <ul className="space-y-2 pt-3 border-t border-taupe/14">
+                          {pkg.includes.map((inc, i) => (
+                            <li
+                              key={i}
+                              className="flex items-start gap-2 text-xs text-anthracite/88 leading-snug"
+                            >
+                              <CheckCircle2
+                                className="w-3.5 h-3.5 text-mineral shrink-0 mt-0.5"
+                                strokeWidth={1.5}
+                              />
+                              <span>{t(inc)}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                      <ul className="space-y-2 pt-3 border-t border-taupe/14">
-                        {pkg.includes.map((inc, i) => (
-                          <li
-                            key={i}
-                            className="flex items-start gap-2 text-xs text-anthracite/88 leading-snug"
-                          >
-                            <CheckCircle2
-                              className="w-3.5 h-3.5 text-mineral shrink-0 mt-0.5"
-                              strokeWidth={1.5}
-                            />
-                            <span>{t(inc)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onBookWithDoctor(
-                          pkg.specialtyId,
-                          pkg.recommendedDoctorId,
-                          `${t(pkg.title)} — ${lang === "ar" ? "طلب تفاصيل وموعد" : "Demande d'informations et rendez-vous"}`
-                        )
-                      }
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-anthracite hover:bg-anthracite-soft text-ivory text-xs font-medium transition-colors cursor-pointer"
-                    >
-                      <Calendar className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-                      <span>
-                        {lang === "ar" ? "حجز وطلب التفاصيل" : "Demander ce bilan"}
-                      </span>
-                    </button>
-                  </article>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onBookWithDoctor(
+                            pkg.specialtyId,
+                            pkg.recommendedDoctorId,
+                            `${t(pkg.title)} — ${
+                              lang === "ar"
+                                ? "طلب تفاصيل وموعد"
+                                : "Demande d'informations et rendez-vous"
+                            }`
+                          )
+                        }
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-anthracite hover:bg-anthracite-soft text-ivory text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
+                        <span>
+                          {lang === "ar" ? "حجز وطلب التفاصيل" : "Demander ce bilan"}
+                        </span>
+                      </button>
+                    </article>
+                  )}
+                />
               </motion.div>
             )}
 

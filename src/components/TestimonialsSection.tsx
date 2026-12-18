@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Quote, ExternalLink, Star, BadgeCheck } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -8,9 +8,10 @@ import { HOSPITAL_INFO, TESTIMONIALS } from "@/data/hospitalData";
 import { Reveal } from "./MotionPrimitives";
 
 export function TestimonialsSection() {
-  const { lang, t } = useLanguage();
+  const { lang, isRtl, t } = useLanguage();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const touchXRef = useRef<number | null>(null);
 
   const current = TESTIMONIALS[index];
 
@@ -66,7 +67,24 @@ export function TestimonialsSection() {
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
-          className="lbf-card rounded-3xl p-8 sm:p-12 lg:p-14 relative shadow-[0_14px_40px_rgba(27,31,38,0.04)]"
+          onTouchStart={(e) => {
+            touchXRef.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const startX = touchXRef.current;
+            const endX = e.changedTouches[0]?.clientX;
+            touchXRef.current = null;
+            if (startX === null || endX === undefined) return;
+            const delta = endX - startX;
+            if (Math.abs(delta) < 42) return;
+            setPaused(true);
+            if (isRtl ? delta > 0 : delta < 0) {
+              handleNext();
+            } else {
+              handlePrev();
+            }
+          }}
+          className="lbf-card rounded-3xl p-6 sm:p-12 lg:p-14 relative shadow-[0_14px_40px_rgba(27,31,38,0.04)]"
         >
           <div className="flex flex-col items-center gap-3 mb-6">
             <span className="w-11 h-11 rounded-full bg-ivory border border-taupe/20 flex items-center justify-center text-wood-dark">

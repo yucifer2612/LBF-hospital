@@ -122,7 +122,7 @@ export function MedicalPolesSection({
           <div
             role="tablist"
             aria-label={lang === "ar" ? "الأقطاب الطبية" : "Pôles médicaux"}
-            className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-taupe/22 shadow-[0_2px_10px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar"
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-taupe/22 shadow-[0_2px_10px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar lbf-scroll-fade"
           >
             {mobilePoleTabs.map((tab) => {
               const active = activeMobilePole === tab.id;
@@ -132,7 +132,14 @@ export function MedicalPolesSection({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveMobilePole(tab.id)}
+                  onClick={(e) => {
+                    setActiveMobilePole(tab.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
+                  }}
                   className={`relative z-10 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active ? "text-ivory" : "text-ink-muted hover:text-anthracite"
                   }`}

@@ -231,13 +231,13 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
 
         {/* Interactive Controls: Day Tabs + Specialty Filter */}
         <div className="mt-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Linear-Style Sliding Pill Day Selector */}
+          {/* Linear-Style Sliding Pill Day Selector with Soft Edge Fade */}
           <div
             role="tablist"
             aria-label={
               lang === "ar" ? "أيام الأسبوع" : "Jours de la semaine"
             }
-            className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-taupe/20 overflow-x-auto max-w-full no-scrollbar"
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-taupe/20 overflow-x-auto max-w-full no-scrollbar lbf-scroll-fade"
           >
             {DAYS_OF_WEEK.map((day) => {
               const active = day.key === selectedDay;
@@ -248,9 +248,14 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => {
+                  onClick={(e) => {
                     setSelectedDay(day.key);
                     setShowAllMobile(false);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
                   }}
                   className={`relative z-10 px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active

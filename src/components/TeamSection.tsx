@@ -20,12 +20,11 @@ import {
   type TeamMember,
 } from "@/data/hospitalData";
 import { SafeImage } from "./SafeImage";
+import { LuxuryCarouselRail } from "./LuxuryCarouselRail";
 import {
   APPLE_EASE,
   Reveal,
   SegmentedTabPill,
-  StaggerGroup,
-  StaggerItem,
   acquireScrollLock,
   releaseScrollLock,
 } from "./MotionPrimitives";
@@ -82,14 +81,14 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
           </p>
         </Reveal>
 
-        {/* Linear-Style Sliding Pill Specialty Filters */}
-        <div className="mt-10 flex justify-center">
+        {/* Linear-Style Sliding Pill Specialty Filters with Soft Edge Fade */}
+        <div className="mt-7 sm:mt-10 flex justify-center">
           <div
             role="tablist"
             aria-label={
               lang === "ar" ? "تصفية حسب التخصص" : "Filtrer par spécialité"
             }
-            className="inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-taupe/20 shadow-[0_2px_12px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar"
+            className="inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-taupe/20 shadow-[0_2px_12px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar lbf-scroll-fade"
           >
             {TEAM_FILTER_TABS.map((tab) => {
               const active = tab.id === activeFilter;
@@ -99,7 +98,14 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveFilter(tab.id)}
+                  onClick={(e) => {
+                    setActiveFilter(tab.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
+                  }}
                   className={`relative z-10 px-4 py-2 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active ? "text-ivory" : "text-ink-muted hover:text-anthracite"
                   }`}
@@ -112,7 +118,7 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
           </div>
         </div>
 
-        {/* Apple Leadership Minimalist 3-Column Grid (Desktop) / 78vw Horizontal Snap-Rail (Mobile) */}
+        {/* Apple Leadership Minimalist 3-Column Grid (Desktop) / Auto-Glide Depth Carousel (Mobile) */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeFilter}
@@ -121,73 +127,70 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.25, ease: APPLE_EASE }}
           >
-            <div className="sm:hidden mt-6 mb-2 flex items-center justify-between text-[11px] text-taupe-dark px-0.5">
-              <span>
-                {lang === "ar"
-                  ? `اسحب لاستعراض ${filteredMembers.length} أخصائيين`
-                  : `Glissez pour découvrir les ${filteredMembers.length} praticiens`}
-              </span>
-              <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span>
-            </div>
-
-            <StaggerGroup
-              stagger={0.055}
-              className="mt-2 sm:mt-10 flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-4 sm:gap-6 -mx-4 px-4 sm:mx-0 sm:px-0 pb-3 sm:pb-0 no-scrollbar sm:grid-cols-2 lg:grid-cols-3"
-            >
-              {filteredMembers.map((member) => (
-                <StaggerItem
-                  key={member.id}
-                  className="w-[78vw] max-w-[305px] sm:w-auto sm:max-w-none shrink-0 snap-center group lbf-card rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:border-taupe/45 hover:shadow-[0_14px_34px_rgba(27,31,38,0.07)]"
-                >
-                <button
-                  type="button"
-                  onClick={() => setActiveMember(member)}
-                  className="text-start flex-1 flex flex-col cursor-pointer"
-                >
-                  <div className="relative aspect-[4/3.5] w-full overflow-hidden bg-stone">
-                    <SafeImage
-                      src={member.image}
-                      alt={t(member.name)}
-                      objectPosition={member.objectPosition || "center 18%"}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-anthracite/35 via-transparent to-transparent opacity-60" />
-                    <span className="absolute top-3 end-3 w-8 h-8 rounded-full bg-white/88 text-anthracite flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ArrowUpRight className="w-4 h-4 rtl:-scale-x-100" strokeWidth={1.5} />
-                    </span>
-                  </div>
-
-                  <div className="p-5 space-y-1">
-                    <h3 className="editorial-serif text-2xl text-anthracite leading-snug">
-                      {t(member.name)}
-                    </h3>
-                    <p className="text-xs font-medium text-wood-dark line-clamp-1">
-                      {t(member.role)}
-                    </p>
-                  </div>
-                </button>
-
-                <div className="px-5 py-3.5 bg-ivory/50 border-t border-taupe/14 flex items-center justify-between gap-2">
+            <LuxuryCarouselRail
+              className="mt-7 sm:mt-10"
+              items={filteredMembers}
+              getKey={(member) => member.id}
+              resetKey={activeFilter}
+              desktopBreakpoint="sm"
+              cardWidthClass="w-[79vw] max-w-[308px]"
+              desktopGridClass="gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3"
+              autoPlayMs={5500}
+              tone="light"
+              ariaLabel={
+                lang === "ar" ? "الطاقم الطبي" : "Équipe médicale LBF"
+              }
+              renderItem={(member) => (
+                <div className="h-full group lbf-card rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:border-taupe/45 hover:shadow-[0_14px_34px_rgba(27,31,38,0.07)]">
                   <button
                     type="button"
                     onClick={() => setActiveMember(member)}
-                    className="text-xs font-medium text-taupe-dark hover:text-anthracite transition-colors cursor-pointer"
+                    className="text-start flex-1 flex flex-col cursor-pointer"
                   >
-                    {lang === "ar" ? "عرض التخصصات" : "Voir le profil"}
+                    <div className="relative aspect-[4/3.4] w-full overflow-hidden bg-stone">
+                      <SafeImage
+                        src={member.image}
+                        alt={t(member.name)}
+                        objectPosition={member.objectPosition || "center 18%"}
+                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-anthracite/35 via-transparent to-transparent opacity-60" />
+                      <span className="absolute top-3 end-3 w-8 h-8 rounded-full bg-white/88 text-anthracite flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ArrowUpRight className="w-4 h-4 rtl:-scale-x-100" strokeWidth={1.5} />
+                      </span>
+                    </div>
+
+                    <div className="p-4 sm:p-5 space-y-1">
+                      <h3 className="editorial-serif text-2xl text-anthracite leading-snug">
+                        {t(member.name)}
+                      </h3>
+                      <p className="text-xs font-medium text-wood-dark line-clamp-1">
+                        {t(member.role)}
+                      </p>
+                    </div>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onBookSpecialty(member.specialtyId, member.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-anthracite hover:bg-anthracite-soft text-ivory text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <Calendar className="w-3 h-3 text-wood" strokeWidth={1.5} />
-                    <span>{lang === "ar" ? "موعد" : "Rendez-vous"}</span>
-                  </button>
+                  <div className="px-4 sm:px-5 py-3.5 bg-ivory/50 border-t border-taupe/14 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveMember(member)}
+                      className="text-xs font-medium text-taupe-dark hover:text-anthracite transition-colors cursor-pointer"
+                    >
+                      {lang === "ar" ? "عرض التخصصات" : "Voir le profil"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onBookSpecialty(member.specialtyId, member.id)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-anthracite hover:bg-anthracite-soft text-ivory text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      <Calendar className="w-3 h-3 text-wood" strokeWidth={1.5} />
+                      <span>{lang === "ar" ? "موعد" : "Rendez-vous"}</span>
+                    </button>
+                  </div>
                 </div>
-                </StaggerItem>
-              ))}
-            </StaggerGroup>
+              )}
+            />
           </motion.div>
         </AnimatePresence>
       </div>

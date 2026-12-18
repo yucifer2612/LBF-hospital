@@ -10,12 +10,8 @@ import {
   type SpecialtyId,
 } from "@/data/hospitalData";
 import { SafeImage } from "./SafeImage";
-import {
-  Reveal,
-  ParallaxImageFrame,
-  StaggerGroup,
-  StaggerItem,
-} from "./MotionPrimitives";
+import { LuxuryCarouselRail } from "./LuxuryCarouselRail";
+import { Reveal, ParallaxImageFrame } from "./MotionPrimitives";
 
 interface PmaSpotlightSectionProps {
   onBookSpecialty: (specialtyId: SpecialtyId) => void;
@@ -118,21 +114,28 @@ export function PmaSpotlightSection({
               </p>
             </div>
 
-            {/* Numbered 4-Step Sequential Journey — Horizontal Snap-Rail on Mobile, 2x2 Grid on Desktop */}
-            <StaggerGroup
-              stagger={0.075}
-              className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-4 -mx-4 px-4 sm:mx-0 sm:px-0 pb-2 sm:pb-0 no-scrollbar sm:grid-cols-2"
-            >
-              {PMA_JOURNEY_STEPS.map((step) => (
-                <StaggerItem
-                  key={step.stepNumber}
-                  className="w-[76vw] max-w-[290px] sm:w-auto sm:max-w-none shrink-0 snap-center bg-white rounded-2xl p-4 sm:p-5 border border-taupe/20 flex flex-col gap-2"
-                >
+            {/* Numbered 4-Step Sequential Journey — Apple Auto-Glide Carousel on Mobile, 2x2 Grid on Desktop */}
+            <LuxuryCarouselRail
+              items={PMA_JOURNEY_STEPS}
+              getKey={(step) => step.stepNumber}
+              desktopBreakpoint="sm"
+              cardWidthClass="w-[80vw] max-w-[300px]"
+              desktopGridClass="gap-3 sm:gap-4 sm:grid-cols-2"
+              autoPlayMs={5500}
+              tone="light"
+              ariaLabel={
+                lang === "ar" ? "مراحل مسار PMA" : "Étapes du parcours PMA"
+              }
+              renderItem={(step) => (
+                <div className="h-full bg-white rounded-2xl p-4 sm:p-5 border border-taupe/20 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className="editorial-serif text-2xl font-medium text-wood-dark">
                       {step.stepNumber}
                     </span>
-                    <span className="h-[1px] flex-1 mx-3 bg-taupe/20" aria-hidden="true" />
+                    <span
+                      className="h-[1px] flex-1 mx-3 bg-taupe/20"
+                      aria-hidden="true"
+                    />
                   </div>
                   <h3 className="heading-sans text-[15px] font-semibold text-anthracite">
                     {t(step.title)}
@@ -140,9 +143,9 @@ export function PmaSpotlightSection({
                   <p className="text-xs sm:text-[13px] text-ink-muted leading-relaxed">
                     {t(step.description)}
                   </p>
-                </StaggerItem>
-              ))}
-            </StaggerGroup>
+                </div>
+              )}
+            />
 
             {/* Dedicated Real PMA & Embryology Team Strip */}
             <div className="bg-white rounded-2xl p-5 border border-taupe/22 space-y-3.5">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, Sparkles, AudioLines } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -19,14 +19,41 @@ export function FloatingConcierge({
 }: FloatingConciergeProps) {
   const { lang } = useLanguage();
   const [pastHero, setPastHero] = useState(false);
+  const [recededForReading, setRecededForReading] = useState(false);
+  const lastYRef = useRef(0);
+  const idleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onScroll = () => {
-      setPastHero(window.scrollY > 340);
+      const y = window.scrollY;
+      setPastHero(y > 340);
+
+      const delta = y - lastYRef.current;
+      lastYRef.current = y;
+
+      if (idleTimerRef.current) {
+        window.clearTimeout(idleTimerRef.current);
+      }
+
+      if (delta > 12 && y > 420) {
+        // User actively reading downward: gracefully tuck pill away so 0 content is blocked
+        setRecededForReading(true);
+        idleTimerRef.current = window.setTimeout(() => {
+          setRecededForReading(false);
+        }, 1600);
+      } else if (delta < -6) {
+        // User scrolls slightly up: bring pill back instantly into thumb reach
+        setRecededForReading(false);
+      }
     };
+
+    lastYRef.current = window.scrollY;
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+    };
   }, []);
 
   return (
@@ -74,14 +101,14 @@ export function FloatingConcierge({
         )}
       </AnimatePresence>
 
-      {/* Mobile: Apple-Style Floating Glass Pill (Hidden on Hero, glides in smoothly on scroll) */}
+      {/* Mobile: Apple-Style Scroll-Aware Floating Glass Pill (Recedes cleanly while reading down, rises on scroll-up or pause) */}
       <AnimatePresence>
-        {pastHero && !hidden && (
+        {pastHero && !hidden && !recededForReading && (
           <motion.div
             initial={{ opacity: 0, y: 26, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 22, scale: 0.94 }}
-            transition={{ duration: 0.3, ease: APPLE_EASE }}
+            exit={{ opacity: 0, y: 34, scale: 0.94 }}
+            transition={{ duration: 0.28, ease: APPLE_EASE }}
             style={{
               bottom: "max(14px, calc(env(safe-area-inset-bottom) + 10px))",
             }}

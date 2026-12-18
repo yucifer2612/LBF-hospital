@@ -4,6 +4,7 @@ import type { SpecialtyId } from "./hospitalData";
 export interface CarePathway {
   id: string;
   label: BilingualText;
+  shortLabel: BilingualText;
   subtitle: BilingualText;
   specialtyId: SpecialtyId;
   recommendedDoctorId?: string;
@@ -21,6 +22,7 @@ export const CARE_PATHWAYS: CarePathway[] = [
   {
     id: "path-pma",
     label: { fr: "Projet parental & Fertilité (PMA)", ar: "مشروع إنجاب ومساعدة طبية (PMA)" },
+    shortLabel: { fr: "PMA & Fertilité", ar: "PMA والخصوبة" },
     subtitle: {
       fr: "Bilan fertilité du couple, FIV, ICSI, vitrification",
       ar: "تقييم الخصوبة للزوجين، أطفال الأنابيب والحقن المجهري",
@@ -48,6 +50,7 @@ export const CARE_PATHWAYS: CarePathway[] = [
   {
     id: "path-maternity",
     label: { fr: "Grossesse, Écho 3D/4D & Accouchement sans douleur", ar: "متابعة حمل، إيكوغرافي 3D/4D وولادة بدون ألم" },
+    shortLabel: { fr: "Maternité 3D", ar: "الحمل والولادة" },
     subtitle: {
       fr: "Suivi obstétrical, péridurale, suites maternité VIP",
       ar: "متابعة الحمل، إبرة الظهر للولادة بدون ألم وأجنحة الولادة VIP",
@@ -75,6 +78,7 @@ export const CARE_PATHWAYS: CarePathway[] = [
   {
     id: "path-gastro",
     label: { fr: "Troubles digestifs, Fibroscopie, Coloscopie & CPRE", ar: "آلام هضمية، تنظير المعدة والقولون أو CPRE" },
+    shortLabel: { fr: "Gastro & Endo", ar: "الهضم والتنظير" },
     subtitle: {
       fr: "Endoscopie Fujifilm sous anesthésie générale, proctologie",
       ar: "تنظير هضمي بجهاز Fujifilm تحت التخدير العام",
@@ -102,6 +106,7 @@ export const CARE_PATHWAYS: CarePathway[] = [
   {
     id: "path-surgery",
     label: { fr: "Chirurgie cœlioscopique, Laser, Hernie & Endométriose", ar: "جراحة بالمنظار، الليزر، الفتق أو بطانة الرحم" },
+    shortLabel: { fr: "Chirurgie", ar: "الجراحة" },
     subtitle: {
       fr: "Chirurgie viscérale, gynécologique, infantile et mini-invasive",
       ar: "الجراحة العامة، الجراحة النسائية، جراحة الأطفال والتدخل المحدود",
@@ -129,6 +134,7 @@ export const CARE_PATHWAYS: CarePathway[] = [
   {
     id: "path-imaging",
     label: { fr: "Scanner Siemens, Mammographie, Radio & Laboratoire", ar: "سكانير Siemens، ماموغراف، أشعة وتحاليل مخبرية" },
+    shortLabel: { fr: "Scanner & Labo", ar: "السكانير والمخبر" },
     subtitle: {
       fr: "Examens rapides 7j/7 et résultats en ligne sécurisés",
       ar: "فحوصات دقيقة 7 أيام/7 مع نتائج رقمية آمنة",
@@ -155,6 +161,7 @@ export const CARE_PATHWAYS: CarePathway[] = [
   {
     id: "path-pediatrics",
     label: { fr: "Nouveau-né, Suivi Pédiatrique & Urgences Enfants", ar: "حديثي الولادة، طب الأطفال واستعجالات الأطفال" },
+    shortLabel: { fr: "Pédiatrie", ar: "طب الأطفال" },
     subtitle: {
       fr: "Croissance, néonatologie, consultations et garde 24/7",
       ar: "متابعة النمو، رعاية المواليد والمداومة الاستعجالية",

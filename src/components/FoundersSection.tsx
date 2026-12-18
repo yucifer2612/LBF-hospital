@@ -17,11 +17,10 @@ import {
   type SpecialtyId,
 } from "@/data/hospitalData";
 import { SafeImage } from "./SafeImage";
+import { LuxuryCarouselRail } from "./LuxuryCarouselRail";
 import {
   Reveal,
   ArchitecturalRule,
-  StaggerGroup,
-  StaggerItem,
   acquireScrollLock,
   releaseScrollLock,
 } from "./MotionPrimitives";
@@ -112,26 +111,21 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
         </Reveal>
         <ArchitecturalRule tone="dark" />
 
-        {/* Mobile swipe cue */}
-        <div className="lg:hidden mt-7 mb-2 flex items-center justify-between text-[11px] text-champagne/80 px-0.5">
-          <span>
-            {lang === "ar"
-              ? "اسحب للتعرّف على المؤسسين الثلاثة"
-              : "Glissez pour découvrir les 3 co-fondateurs"}
-          </span>
-          <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span>
-        </div>
-
-        {/* 3 Co-Founders Editorial Portrait Cards (Snap-Rail on Mobile, 3-Col Grid on Desktop) */}
-        <StaggerGroup
-          stagger={0.09}
-          className="mt-2 lg:mt-12 flex lg:grid overflow-x-auto lg:overflow-visible snap-x snap-mandatory lg:snap-none gap-4 lg:gap-6 -mx-4 px-4 lg:mx-0 lg:px-0 pb-3 lg:pb-0 no-scrollbar lg:grid-cols-3"
-        >
-          {FOUNDERS.map((founder) => (
-            <StaggerItem
-              key={founder.id}
-              className="w-[84vw] max-w-[350px] lg:w-auto lg:max-w-none shrink-0 snap-center group rounded-2xl overflow-hidden bg-anthracite-soft border border-white/12 flex flex-col justify-between shadow-[0_20px_48px_rgba(0,0,0,0.28)]"
-            >
+        {/* 3 Co-Founders Editorial Portrait Cards (Apple Auto-Glide Depth Carousel on Mobile, 3-Col Grid on Desktop) */}
+        <LuxuryCarouselRail
+          className="mt-8 lg:mt-12"
+          items={FOUNDERS}
+          getKey={(founder) => founder.id}
+          desktopBreakpoint="lg"
+          cardWidthClass="w-[84vw] max-w-[360px]"
+          desktopGridClass="gap-4 lg:gap-6 lg:grid-cols-3"
+          autoPlayMs={6500}
+          tone="dark"
+          ariaLabel={
+            lang === "ar" ? "المؤسسون والإدارة الطبية" : "Direction & Co-Fondateurs"
+          }
+          renderItem={(founder) => (
+            <div className="h-full group rounded-2xl overflow-hidden bg-anthracite-soft border border-white/12 flex flex-col justify-between shadow-[0_20px_48px_rgba(0,0,0,0.28)]">
               <div>
                 {/* Cinema Interview Portrait */}
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#151920]">
@@ -149,7 +143,7 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
                 </div>
 
                 {/* Biography & Credentials */}
-                <div className="p-6 space-y-3">
+                <div className="p-5 sm:p-6 space-y-2.5 sm:space-y-3">
                   <div className="space-y-1">
                     <h3 className="editorial-serif text-2xl sm:text-[26px] text-ivory leading-snug">
                       {t(founder.name)}
@@ -162,14 +156,14 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
                     </p>
                   </div>
 
-                  <p className="text-xs sm:text-[13.5px] text-ivory/75 leading-relaxed pt-1">
+                  <p className="text-xs sm:text-[13.5px] text-ivory/75 leading-relaxed pt-0.5">
                     {t(founder.bio)}
                   </p>
                 </div>
               </div>
 
               {/* Footer Links: Official Instagram + Consultation CTA */}
-              <div className="px-6 py-4 bg-anthracite/75 border-t border-white/10 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-anthracite/75 border-t border-white/10 flex items-center justify-between gap-3">
                 <a
                   href={founder.instagramUrl}
                   target="_blank"
@@ -191,9 +185,9 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
                   <span>{lang === "ar" ? "موعد" : "Consulter"}</span>
                 </button>
               </div>
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
+            </div>
+          )}
+        />
       </div>
 
       {/* Full Institutional Film Cinema Modal */}
