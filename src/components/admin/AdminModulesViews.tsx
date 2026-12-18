@@ -28,6 +28,12 @@ import {
   Stethoscope,
   Timer,
   ChevronRight,
+  Upload,
+  FileDown,
+  HardDrive,
+  Database,
+  KeyRound,
+  Loader2,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -42,6 +48,7 @@ import {
   ROLE_DEFINITIONS,
   type AdminModuleId,
   type AppointmentStatus,
+  type HospitalHealthMetrics,
   type HospitalOperationalSnapshot,
   type PmaStage,
   type RoomStatus,
@@ -53,6 +60,7 @@ export interface ModuleCommonProps {
   snapshot: HospitalOperationalSnapshot;
   staff: StaffAccount;
   tursoConnected: boolean;
+  r2Connected?: boolean;
   onMutate: (
     action: string,
     payload: Record<string, unknown>,
@@ -1472,6 +1480,7 @@ export function PmaModule({ snapshot, onOpenPmaVault }: ModuleCommonProps) {
 export function DiagnosticModule({
   snapshot,
   staff,
+  r2Connected,
   onMutate,
 }: ModuleCommonProps) {
   const { lang } = useLanguage();
@@ -1486,16 +1495,104 @@ export function DiagnosticModule({
   const [category, setCategory] = useState<"lab" | "radiology">("radiology");
   const [examTitle, setExamTitle] = useState("");
   const [birthDate, setBirthDate] = useState("1990-05-15");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const handleCreateReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!patientName.trim()) return;
+    setUploadError(null);
+
+    let uploadedMeta: {
+      fileKey?: string;
+      fileName?: string;
+      fileSize?: number;
+      fileMime?: string;
+      accessCode?: string;
+    } = {};
+
+    if (selectedFile) {
+      if (selectedFile.size > 5 * 1024 * 1024) {
+        setUploadError(
+          isAr
+            ? "الحد الأقصى لحجم الملف هو 5 ميجابايت."
+            : "Taille maximale autorisée : 5 Mo."
+        );
+        return;
+      }
+      setUploadingFile(true);
+      try {
+        const signRes = await fetch("/api/admin/reports/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: selectedFile.name,
+            fileSize: selectedFile.size,
+            contentType: selectedFile.type || "application/pdf",
+          }),
+        });
+        const signData = (await signRes.json()) as {
+          ok?: boolean;
+          uploadUrl?: string;
+          fileKey?: string;
+          accessCode?: string;
+          error?: string;
+        };
+        if (!signRes.ok || !signData.uploadUrl || !signData.fileKey) {
+          setUploadError(
+            signData.error === "r2_not_configured"
+              ? isAr
+                ? "مخزن Cloudflare R2 غير مربوط بعد — أضف إضافة Cloudflare أولاً."
+                : "Cloudflare R2 n'est pas encore connecté (voir Sécurité → Infrastructure)."
+              : isAr
+              ? "تعذّر تجهيز رابط الرفع المباشر."
+              : "Impossible de générer le lien d'upload sécurisé."
+          );
+          setUploadingFile(false);
+          return;
+        }
+
+        const putRes = await fetch(signData.uploadUrl, {
+          method: "PUT",
+          body: selectedFile,
+        });
+        if (!putRes.ok) {
+          setUploadError(
+            isAr ? "فشل رفع الملف إلى Cloudflare R2." : "Échec de l'envoi vers R2."
+          );
+          setUploadingFile(false);
+          return;
+        }
+        uploadedMeta = {
+          fileKey: signData.fileKey,
+          fileName: selectedFile.name,
+          fileSize: selectedFile.size,
+          fileMime: selectedFile.type || "application/pdf",
+          accessCode: signData.accessCode,
+        };
+      } catch {
+        setUploadError(
+          isAr ? "خطأ في الاتصال أثناء رفع الملف." : "Erreur réseau pendant l'envoi."
+        );
+        setUploadingFile(false);
+        return;
+      } finally {
+        setUploadingFile(false);
+      }
+    }
+
     await onMutate(
       "create_report",
       {
         patientName: patientName.trim(),
         category,
         birthDate,
+        accessCode: uploadedMeta.accessCode,
+        fileKey: uploadedMeta.fileKey,
+        fileName: uploadedMeta.fileName,
+        fileSize: uploadedMeta.fileSize,
+        fileMime: uploadedMeta.fileMime,
         examTitleFr:
           examTitle.trim() ||
           (category === "radiology"
@@ -1507,10 +1604,11 @@ export function DiagnosticModule({
             ? "فحص السكانير Siemens SOMATOM go."
             : "تحليل بيولوجي شامل"),
       },
-      isAr ? "تم نشر التقرير" : "Rapport publié"
+      isAr ? "تم نشر التقرير بنجاح" : "Rapport publié"
     );
     setPatientName("");
     setExamTitle("");
+    setSelectedFile(null);
     setCreating(false);
   };
 
@@ -1559,52 +1657,89 @@ export function DiagnosticModule({
           {creating && (
             <form
               onSubmit={handleCreateReport}
-              className="p-5 rounded-2xl bg-white border border-taupe/22 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+              className="p-5 rounded-2xl bg-white border border-taupe/22 space-y-3"
             >
-              <input
-                type="text"
-                required
-                value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
-                placeholder={isAr ? "اسم المريض" : "Nom du patient"}
-                className="rounded-xl bg-ivory border border-taupe/20 px-3 py-2.5 text-xs outline-none"
-              />
-              <select
-                value={category}
-                onChange={(e) =>
-                  setCategory(e.target.value as "lab" | "radiology")
-                }
-                className="rounded-xl bg-ivory border border-taupe/20 px-3 py-2.5 text-xs outline-none"
-              >
-                <option value="radiology">
-                  {isAr ? "أشعة / سكانير Siemens" : "Radiologie Siemens"}
-                </option>
-                <option value="lab">
-                  {isAr ? "مخبر التحاليل" : "Laboratoire"}
-                </option>
-              </select>
-              <input
-                type="text"
-                value={examTitle}
-                onChange={(e) => setExamTitle(e.target.value)}
-                placeholder={isAr ? "اسم الفحص" : "Intitulé de l'examen"}
-                className="rounded-xl bg-ivory border border-taupe/20 px-3 py-2.5 text-xs outline-none"
-              />
-              <div className="flex gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={patientName}
+                  onChange={(e) => setPatientName(e.target.value)}
+                  placeholder={isAr ? "اسم المريض" : "Nom du patient"}
+                  className="rounded-xl bg-ivory border border-taupe/20 px-3 py-2.5 text-xs outline-none"
+                />
+                <select
+                  value={category}
+                  onChange={(e) =>
+                    setCategory(e.target.value as "lab" | "radiology")
+                  }
+                  className="rounded-xl bg-ivory border border-taupe/20 px-3 py-2.5 text-xs outline-none"
+                >
+                  <option value="radiology">
+                    {isAr ? "أشعة / سكانير Siemens" : "Radiologie Siemens"}
+                  </option>
+                  <option value="lab">
+                    {isAr ? "مخبر التحاليل" : "Laboratoire"}
+                  </option>
+                </select>
+                <input
+                  type="text"
+                  value={examTitle}
+                  onChange={(e) => setExamTitle(e.target.value)}
+                  placeholder={isAr ? "اسم الفحص" : "Intitulé de l'examen"}
+                  className="rounded-xl bg-ivory border border-taupe/20 px-3 py-2.5 text-xs outline-none"
+                />
                 <input
                   type="text"
                   dir="ltr"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-28 rounded-xl bg-ivory border border-taupe/20 px-2.5 py-2.5 text-xs outline-none"
+                  placeholder="YYYY-MM-DD"
+                  className="rounded-xl bg-ivory border border-taupe/20 px-3 py-2.5 text-xs outline-none"
                 />
-                <button
-                  type="submit"
-                  className="flex-1 rounded-xl bg-mineral text-white text-xs font-semibold cursor-pointer"
-                >
-                  {isAr ? "نشر" : "Publier"}
-                </button>
               </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-ivory hover:bg-ivory-warm border border-dashed border-taupe/35 text-xs text-anthracite cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-mineral shrink-0" />
+                  <span className="truncate max-w-[240px]">
+                    {selectedFile
+                      ? `${selectedFile.name} (${Math.round(selectedFile.size / 1024)} Ko)`
+                      : isAr
+                      ? "إرفاق PDF / صورة (حد أقصى 5 MB → R2)"
+                      : "Joindre PDF / Image (max 5 Mo → R2)"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".pdf,image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      setUploadError(null);
+                      setSelectedFile(e.target.files?.[0] || null);
+                    }}
+                  />
+                </label>
+
+                <div className="flex items-center gap-2">
+                  {!r2Connected && (
+                    <span className="text-[10.5px] text-taupe-dark">
+                      {isAr ? "R2 غير مربوط بعد" : "R2 en attente"}
+                    </span>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={uploadingFile}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-mineral hover:bg-mineral-dark px-5 py-2.5 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {uploadingFile && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isAr ? "نشر للمريض" : "Publier"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {uploadError && (
+                <p className="text-xs text-emergency">{uploadError}</p>
+              )}
             </form>
           )}
 
@@ -1663,23 +1798,36 @@ export function DiagnosticModule({
                   </p>
                 </div>
 
-                {canPublish && rep.status !== "published" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onMutate(
-                        "publish_report",
-                        { id: rep.id, status: "published" },
-                        isAr
-                          ? `تم نشر ${rep.accessCode}`
-                          : `${rep.accessCode} publié`
-                      )
-                    }
-                    className="self-start sm:self-center shrink-0 px-4 py-2 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-medium cursor-pointer"
-                  >
-                    {isAr ? "نشر للمريض" : "Publier"}
-                  </button>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {rep.fileKey && (
+                    <a
+                      href={`/api/reports/${rep.id}/download?redirect=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-ivory hover:bg-ivory-warm border border-taupe/22 text-anthracite text-xs font-medium"
+                    >
+                      <FileDown className="w-3.5 h-3.5 text-mineral" />
+                      <span>PDF R2</span>
+                    </a>
+                  )}
+                  {canPublish && rep.status !== "published" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onMutate(
+                          "publish_report",
+                          { id: rep.id, status: "published" },
+                          isAr
+                            ? `تم نشر ${rep.accessCode}`
+                            : `${rep.accessCode} publié`
+                        )
+                      }
+                      className="px-4 py-2 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-medium cursor-pointer"
+                    >
+                      {isAr ? "نشر للمريض" : "Publier"}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -1858,18 +2006,80 @@ export function CmsModule({ snapshot, onMutate }: ModuleCommonProps) {
 }
 
 /* ============================================================================
- * 8. SECURITY, ROLES & AUDIT — CLEAN 2-TAB SWITCH
+ * 8. SECURITY, ROLES, AUDIT & FREE-TIER QUOTA GUARDRAILS
  * ========================================================================== */
 export function SecurityModule({
   snapshot,
   staff,
   tursoConnected,
+  r2Connected,
   onMutate,
 }: ModuleCommonProps) {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
   const canManageUsers = ROLE_DEFINITIONS[staff.role].canManageUsers;
-  const [tab, setTab] = useState<"accounts" | "audit">("accounts");
+  const [tab, setTab] = useState<"infra" | "accounts" | "audit">("infra");
+  const [health, setHealth] = useState<HospitalHealthMetrics | null>(null);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [pwdMessage, setPwdMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/health", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { health?: HospitalHealthMetrics } | null) => {
+        if (active && data?.health) setHealth(data.health);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [snapshot.updatedAt]);
+
+  const handleDownloadBackup = async () => {
+    setDownloadingBackup(true);
+    try {
+      const res = await fetch("/api/cron/backup", { method: "POST" });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `lbf-hospital-backup-${new Date().toISOString().slice(0, 10)}.enc.gz`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.trim().length < 8) return;
+    setPwdMessage(null);
+    const res = await fetch("/api/admin/auth", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPassword: newPassword.trim() }),
+    });
+    if (res.ok) {
+      setNewPassword("");
+      setPwdMessage(
+        isAr
+          ? "تم تحديث كلمة المرور وتشفيرها بـ scrypt ✓"
+          : "Mot de passe chiffré (scrypt) mis à jour ✓"
+      );
+    }
+  };
+
+  const dbMb = ((health?.estimatedDbKb || 48) / 1024).toFixed(2);
+  const r2Mb = ((health?.r2BytesUsed || 0) / (1024 * 1024)).toFixed(2);
+  const isTursoLive = health ? health.tursoConnected : tursoConnected;
+  const isR2Live = health ? health.r2Connected : Boolean(r2Connected);
 
   return (
     <div className="space-y-5 w-full min-w-0">
@@ -1877,47 +2087,207 @@ export function SecurityModule({
         <div className="inline-flex p-1 rounded-full bg-white border border-taupe/20">
           <button
             type="button"
+            onClick={() => setTab("infra")}
+            className={`px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer ${
+              tab === "infra"
+                ? "bg-anthracite text-ivory"
+                : "text-ink-muted hover:text-anthracite"
+            }`}
+          >
+            {isAr ? "البنية والنسخ" : "Quota & Backups"}
+          </button>
+          <button
+            type="button"
             onClick={() => setTab("accounts")}
-            className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${
+            className={`px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer ${
               tab === "accounts"
                 ? "bg-anthracite text-ivory"
                 : "text-ink-muted hover:text-anthracite"
             }`}
           >
-            {isAr ? "حسابات الطاقم" : "Comptes Staff"}
+            {isAr ? "الطاقم" : "Staff"}
           </button>
           <button
             type="button"
             onClick={() => setTab("audit")}
-            className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${
+            className={`px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer ${
               tab === "audit"
                 ? "bg-anthracite text-ivory"
                 : "text-ink-muted hover:text-anthracite"
             }`}
           >
-            {isAr ? "سجل الأمان" : "Journal d'Audit"}
+            {isAr ? "سجل الأمان" : "Audit"}
           </button>
         </div>
 
-        <span
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium ${
-            tursoConnected
-              ? "bg-mineral text-white"
-              : "bg-white border border-taupe/20 text-anthracite"
-          }`}
-        >
+        <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-taupe/20 text-anthracite">
           <ShieldCheck className="w-3.5 h-3.5 text-mineral" />
-          <span>
-            {tursoConnected
-              ? "Turso Cloud • Live"
-              : isAr
-              ? "جلسات HttpOnly محمية"
-              : "HttpOnly • Turso Ready"}
-          </span>
+          <span>scrypt • AES-256 • HttpOnly</span>
         </span>
       </div>
 
-      {tab === "accounts" ? (
+      {tab === "infra" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Turso SQL Free-Tier Guardrail */}
+            <div className="rounded-2xl bg-white border border-taupe/18 p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-xl bg-ivory text-mineral flex items-center justify-center">
+                    <Database className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-anthracite">
+                      Turso Cloud SQL
+                    </p>
+                    <p className="text-[11px] text-ink-muted">
+                      {isAr ? "9 جداول مفهرسة • بلا توقف للخمول" : "SQL relationnel • Sans pause d'inactivité"}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                    isTursoLive
+                      ? "bg-mineral-tint text-mineral"
+                      : "bg-wood/15 text-wood-dark"
+                  }`}
+                >
+                  {isTursoLive ? "Connecté ✓" : isAr ? "بانتظار الربط" : "En attente"}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between text-xs pt-1">
+                <span className="text-ink-muted">
+                  {health?.totalRows || 0} {isAr ? "سجلات" : "lignes"}
+                </span>
+                <span className="font-mono font-semibold text-anthracite">
+                  {dbMb} MB / 5 120 MB
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-ivory overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-mineral"
+                  style={{ width: `${Math.max(2, (Number(dbMb) / 5120) * 100)}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Cloudflare R2 Private Medical Vault Guardrail */}
+            <div className="rounded-2xl bg-white border border-taupe/18 p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-xl bg-ivory text-wood-dark flex items-center justify-center">
+                    <HardDrive className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-anthracite">
+                      Cloudflare R2 Vault
+                    </p>
+                    <p className="text-[11px] text-ink-muted">
+                      {isAr ? "نقل بيانات مجاني غير محدود (0$)" : "Egress 0$ illimité • Liens 120s"}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                    isR2Live
+                      ? "bg-mineral-tint text-mineral"
+                      : "bg-wood/15 text-wood-dark"
+                  }`}
+                >
+                  {isR2Live ? "Connecté ✓" : isAr ? "بانتظار الربط" : "En attente"}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between text-xs pt-1">
+                <span className="text-ink-muted">
+                  {health?.r2FilesCount || 0} {isAr ? "ملفات طبية" : "fichiers privés"}
+                </span>
+                <span className="font-mono font-semibold text-anthracite">
+                  {r2Mb} MB / 10 240 MB
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-ivory overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-wood"
+                  style={{ width: `${Math.max(2, (Number(r2Mb) / 10240) * 100)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Encrypted Backup & Personal scrypt Password */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-white border border-taupe/18 p-5 space-y-3">
+              <p className="text-sm font-semibold text-anthracite">
+                {isAr
+                  ? "النسخ الاحتياطي المشفّر (AES-256-GCM)"
+                  : "Sauvegarde Chiffrée AES-256-GCM"}
+              </p>
+              <p className="text-xs text-ink-muted leading-relaxed">
+                {isAr
+                  ? "نسخ آلي يومياً الساعة 03:00 صباحاً إلى Cloudflare R2 (احتفاظ 30 يوماً)."
+                  : "Export automatique quotidien à 03h00 vers R2 (rétention 30 jours)."}
+              </p>
+              {health?.lastBackupAt && (
+                <p className="text-[11px] font-mono text-mineral">
+                  {isAr ? "آخر نسخة: " : "Dernière sauvegarde : "}
+                  {new Date(health.lastBackupAt).toLocaleString(
+                    isAr ? "ar-DZ" : "fr-FR"
+                  )}
+                </p>
+              )}
+              {staff.role === "superadmin" && (
+                <button
+                  type="button"
+                  disabled={downloadingBackup}
+                  onClick={handleDownloadBackup}
+                  className="inline-flex items-center gap-2 rounded-full bg-anthracite hover:bg-mineral px-4 py-2 text-xs font-medium text-ivory cursor-pointer disabled:opacity-50"
+                >
+                  <FileDown className="w-3.5 h-3.5 text-champagne" />
+                  <span>
+                    {isAr
+                      ? "تحميل نسخة مشفّرة الآن (.enc.gz)"
+                      : "Télécharger sauvegarde (.enc.gz)"}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <form
+              onSubmit={handleChangePassword}
+              className="rounded-2xl bg-white border border-taupe/18 p-5 space-y-3"
+            >
+              <p className="text-sm font-semibold text-anthracite flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-mineral" />
+                <span>
+                  {isAr ? "تحديث كلمة المرور الشخصية" : "Mot de passe personnel"}
+                </span>
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  minLength={8}
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={isAr ? "8 أحرف على الأقل..." : "8 caractères minimum..."}
+                  className="flex-1 min-w-0 rounded-xl bg-ivory border border-taupe/20 px-3 py-2 text-xs outline-none focus:border-wood"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-full bg-mineral hover:bg-mineral-dark px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                >
+                  {isAr ? "تحديث" : "Valider"}
+                </button>
+              </div>
+              {pwdMessage && (
+                <p className="text-xs text-mineral font-medium">{pwdMessage}</p>
+              )}
+            </form>
+          </div>
+        </div>
+      )}
+
+      {tab === "accounts" && (
         <div className="rounded-2xl bg-white border border-taupe/18 divide-y divide-taupe/12 overflow-hidden">
           {snapshot.staffAccounts.map((acc) => {
             const def = ROLE_DEFINITIONS[acc.role];
@@ -1981,7 +2351,9 @@ export function SecurityModule({
             );
           })}
         </div>
-      ) : (
+      )}
+
+      {tab === "audit" && (
         <div className="rounded-2xl bg-white border border-taupe/18 divide-y divide-taupe/12 overflow-hidden">
           {snapshot.auditLogs.slice(0, 15).map((log) => (
             <div

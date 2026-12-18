@@ -3,13 +3,16 @@ import { SPECIALTIES, type SpecialtyId } from "@/data/hospitalData";
 import { getServerAdminSession } from "@/lib/adminAuth";
 import {
   appendAudit,
+  getSyncPulse,
   isTursoCloudConnected,
   loadHospitalSnapshot,
   saveHospitalSnapshot,
   scopeSnapshotForRole,
   updatePmaStageInSnapshot,
   updateRoomStatusInSnapshot,
+  type SyncDomain,
 } from "@/lib/adminStore";
+import { isR2Configured } from "@/lib/r2Storage";
 import {
   ROLE_DEFINITIONS,
   type AppointmentStatus,
@@ -37,6 +40,7 @@ export async function GET() {
   }
 
   const snap = await loadHospitalSnapshot();
+  const pulse = await getSyncPulse();
   const scoped = scopeSnapshotForRole(
     snap,
     session.role,
@@ -48,6 +52,8 @@ export async function GET() {
     ok: true,
     session,
     tursoConnected: isTursoCloudConnected(),
+    r2Connected: isR2Configured(),
+    syncVersion: pulse.v,
     snapshot: scoped,
   });
 }
@@ -67,9 +73,11 @@ export async function POST(request: Request) {
     };
     const payload = body.payload || {};
     const snap = await loadHospitalSnapshot();
+    let syncDomain: SyncDomain = "global_v";
 
     switch (body.action) {
       case "create_appointment": {
+        syncDomain = "appointments_v";
         if (!perms.canManageAppointments) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -123,6 +131,7 @@ export async function POST(request: Request) {
       }
 
       case "update_appointment": {
+        syncDomain = "appointments_v";
         if (!perms.canManageAppointments) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -163,6 +172,7 @@ export async function POST(request: Request) {
       }
 
       case "update_room": {
+        syncDomain = "rooms_v";
         if (!perms.canManageBeds) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -189,6 +199,7 @@ export async function POST(request: Request) {
       }
 
       case "update_pma_stage": {
+        syncDomain = "pma_v";
         if (!perms.canViewPmaConfidential) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -212,6 +223,7 @@ export async function POST(request: Request) {
       }
 
       case "publish_report": {
+        syncDomain = "diagnostic_v";
         if (!perms.canPublishReports && session.role !== "superadmin") {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -243,6 +255,7 @@ export async function POST(request: Request) {
       }
 
       case "create_report": {
+        syncDomain = "diagnostic_v";
         if (!perms.canPublishReports && session.role !== "superadmin") {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -283,21 +296,68 @@ export async function POST(request: Request) {
               "النتائج ضمن القيم المرجعية الطبيعية. التقرير الكامل متاح للتحميل."
           ),
           status: "published" as const,
+          fileKey:
+            typeof payload.fileKey === "string" && payload.fileKey.trim()
+              ? payload.fileKey.trim()
+              : undefined,
+          fileName:
+            typeof payload.fileName === "string" && payload.fileName.trim()
+              ? payload.fileName.trim()
+              : undefined,
+          fileSize:
+            typeof payload.fileSize === "number" && payload.fileSize > 0
+              ? payload.fileSize
+              : undefined,
+          fileMime:
+            typeof payload.fileMime === "string" && payload.fileMime.trim()
+              ? payload.fileMime.trim()
+              : undefined,
           createdAt: new Date().toISOString(),
         };
         snap.diagnosticReports = [newRep, ...snap.diagnosticReports];
         appendAudit(snap, {
           actorName: session.nameFr,
           actorRole: session.role,
-          actionFr: `Nouveau rapport publié sur l'Espace Patient`,
-          actionAr: `نشر تقرير جديد على فضاء المريض`,
+          actionFr: newRep.fileKey
+            ? `Nouveau rapport + PDF R2 publié sur l'Espace Patient`
+            : `Nouveau rapport publié sur l'Espace Patient`,
+          actionAr: newRep.fileKey
+            ? `نشر تقرير جديد مع ملف PDF مؤمّن على فضاء المريض`
+            : `نشر تقرير جديد على فضاء المريض`,
           target: code,
           severity: "sensitive",
         });
         break;
       }
 
+      case "attach_report_file": {
+        syncDomain = "diagnostic_v";
+        if (!perms.canPublishReports && session.role !== "superadmin") {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const rep = snap.diagnosticReports.find(
+          (r) => r.id === String(payload.id || "")
+        );
+        if (!rep) {
+          return NextResponse.json({ error: "report_not_found" }, { status: 404 });
+        }
+        rep.fileKey = String(payload.fileKey || "").trim() || undefined;
+        rep.fileName = String(payload.fileName || "").trim() || undefined;
+        rep.fileSize = Number(payload.fileSize || 0) || undefined;
+        rep.fileMime = String(payload.fileMime || "").trim() || undefined;
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Fichier médical privé R2 attaché (${rep.fileName || "PDF"})`,
+          actionAr: `إرفاق ملف طبي خاص على R2 (${rep.fileName || "PDF"})`,
+          target: rep.accessCode,
+          severity: "sensitive",
+        });
+        break;
+      }
+
       case "update_pharmacy": {
+        syncDomain = "diagnostic_v";
         if (!perms.canPublishReports && session.role !== "superadmin") {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -382,6 +442,7 @@ export async function POST(request: Request) {
       }
 
       case "save_soap_note": {
+        syncDomain = "appointments_v";
         if (!perms.canUseClinicalScribe) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -417,6 +478,7 @@ export async function POST(request: Request) {
       }
 
       case "toggle_pre_anesthesia": {
+        syncDomain = "appointments_v";
         if (!perms.canUseClinicalScribe && !perms.canManageAppointments) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -449,6 +511,7 @@ export async function POST(request: Request) {
       }
 
       case "acknowledge_alert": {
+        syncDomain = "alerts_v";
         const alertId = String(payload.id || "").trim();
         const alert = (snap.interFloorAlerts || []).find((al) => al.id === alertId);
         if (!alert) {
@@ -468,6 +531,7 @@ export async function POST(request: Request) {
       }
 
       case "create_interfloor_alert": {
+        syncDomain = "alerts_v";
         const newAlert: InterFloorAlert = {
           id: `alrt-${Date.now()}`,
           timestamp: new Date().toISOString(),
@@ -496,6 +560,7 @@ export async function POST(request: Request) {
       }
 
       case "verify_pma_witness": {
+        syncDomain = "pma_v";
         if (!perms.canViewPmaConfidential) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -525,6 +590,7 @@ export async function POST(request: Request) {
       }
 
       case "create_devis": {
+        syncDomain = "devis_v";
         if (!perms.canCreateDevis && !perms.canViewFinancials) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -576,6 +642,7 @@ export async function POST(request: Request) {
       }
 
       case "update_devis_status": {
+        syncDomain = "devis_v";
         if (!perms.canCreateDevis && !perms.canViewFinancials) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
@@ -609,14 +676,19 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "unknown_action" }, { status: 400 });
     }
 
-    await saveHospitalSnapshot(snap);
+    await saveHospitalSnapshot(snap, syncDomain);
+    const pulse = await getSyncPulse();
     const scoped = scopeSnapshotForRole(
       snap,
       session.role,
       session.doctorProfileId,
       session.specialtyId
     );
-    return NextResponse.json({ ok: true, snapshot: scoped });
+    return NextResponse.json({
+      ok: true,
+      syncVersion: pulse.v,
+      snapshot: scoped,
+    });
   } catch {
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }

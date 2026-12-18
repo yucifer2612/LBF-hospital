@@ -330,6 +330,7 @@ function PatientPortalInteractiveCard({
   };
 
   const [publishedLiveReport, setPublishedLiveReport] = useState<{
+    id: string;
     accessCode: string;
     patientName: string;
     category: "lab" | "radiology";
@@ -339,17 +340,24 @@ function PatientPortalInteractiveCard({
     validatedBy: string;
     summaryFr: string;
     summaryAr: string;
+    fileKey?: string;
+    fileName?: string;
   } | null>(null);
+
+  const [patientAppointments, setPatientAppointments] = useState<
+    {
+      reference: string;
+      specialtyFr: string;
+      specialtyAr: string;
+      doctorName?: string;
+      preferredDay: string;
+      status: string;
+    }[]
+  >([]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = patientCode.trim().toUpperCase();
-    if (cleaned === DEMO_PATIENT_ACCESS.code && birthDate.trim().length >= 8) {
-      setPublishedLiveReport(null);
-      setErrorMsg(null);
-      setUnlocked(true);
-      return;
-    }
 
     try {
       const res = await fetch("/api/portal/lookup", {
@@ -357,10 +365,21 @@ function PatientPortalInteractiveCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: cleaned, birthDate: birthDate.trim() }),
       });
+
+      if (res.status === 429) {
+        setErrorMsg(
+          lang === "ar"
+            ? "تم تجاوز عدد المحاولات المسموح به. يرجى المحاولة مجدداً بعد 15 دقيقة لحماية سرية ملفك."
+            : "Trop de tentatives. Par sécurité médicale, veuillez patienter 15 minutes avant de réessayer."
+        );
+        return;
+      }
+
       if (res.ok) {
         const data = (await res.json()) as {
           found?: boolean;
           report?: {
+            id: string;
             accessCode: string;
             patientName: string;
             category: "lab" | "radiology";
@@ -370,17 +389,40 @@ function PatientPortalInteractiveCard({
             validatedBy: string;
             summaryFr: string;
             summaryAr: string;
+            fileKey?: string;
+            fileName?: string;
           };
+          appointments?: {
+            reference: string;
+            specialtyFr: string;
+            specialtyAr: string;
+            doctorName?: string;
+            preferredDay: string;
+            status: string;
+          }[];
         };
         if (data.found && data.report) {
-          setPublishedLiveReport(data.report);
+          setPublishedLiveReport(
+            cleaned === DEMO_PATIENT_ACCESS.code && !data.report.fileKey
+              ? null
+              : data.report
+          );
+          setPatientAppointments(data.appointments || []);
           setErrorMsg(null);
           setUnlocked(true);
           return;
         }
       }
     } catch {
-      // Fall through to validation error
+      // Fall through to demo check / error
+    }
+
+    if (cleaned === DEMO_PATIENT_ACCESS.code && birthDate.trim().length >= 8) {
+      setPublishedLiveReport(null);
+      setPatientAppointments([]);
+      setErrorMsg(null);
+      setUnlocked(true);
+      return;
     }
 
     setErrorMsg(
@@ -527,8 +569,10 @@ function PatientPortalInteractiveCard({
               <button
                 type="button"
                 onClick={() => {
+                  void fetch("/api/portal/lookup", { method: "DELETE" });
                   setUnlocked(false);
                   setPublishedLiveReport(null);
+                  setPatientAppointments([]);
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-taupe/25 hover:bg-stone text-xs font-medium text-anthracite transition-colors cursor-pointer"
               >
@@ -548,14 +592,31 @@ function PatientPortalInteractiveCard({
                         : "Compte-rendu validé & publié en direct"}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-anthracite text-ivory text-xs font-medium cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>{lang === "ar" ? "طباعة PDF" : "Imprimer PDF"}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {publishedLiveReport.fileKey && (
+                      <a
+                        href={`/api/reports/${publishedLiveReport.id}/download?redirect=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-medium"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>
+                          {lang === "ar"
+                            ? "تحميل ملف PDF الأصلي (رابط 2 د)"
+                            : "Télécharger PDF Original (lien 2 min)"}
+                        </span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-anthracite text-ivory text-xs font-medium cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{lang === "ar" ? "طباعة" : "Imprimer"}</span>
+                    </button>
+                  </div>
                 </div>
                 <h4 className="heading-sans text-base font-semibold text-anthracite">
                   {lang === "ar"
@@ -567,6 +628,35 @@ function PatientPortalInteractiveCard({
                     ? publishedLiveReport.summaryAr
                     : publishedLiveReport.summaryFr}
                 </p>
+              </div>
+            )}
+
+            {patientAppointments.length > 0 && (
+              <div className="bg-white rounded-xl p-4 border border-taupe/20 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-taupe-dark">
+                  {lang === "ar" ? "مواعيدك المسجّلة" : "Vos Rendez-vous Associés"}
+                </p>
+                <div className="divide-y divide-taupe/12">
+                  {patientAppointments.map((apt) => (
+                    <div
+                      key={apt.reference}
+                      className="py-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-semibold text-anthracite">
+                          {lang === "ar" ? apt.specialtyAr : apt.specialtyFr}
+                        </span>
+                        <span className="text-ink-muted">
+                          {" "}
+                          • {apt.preferredDay}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-mineral">
+                        {apt.reference}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

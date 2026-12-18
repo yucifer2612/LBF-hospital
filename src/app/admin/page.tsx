@@ -137,10 +137,12 @@ export default function AdminDashboardPage() {
   const [booting, setBooting] = useState(true);
   const [demoLoginEnabled, setDemoLoginEnabled] = useState(true);
   const [tursoConnected, setTursoConnected] = useState(false);
+  const [r2Connected, setR2Connected] = useState(false);
   const [staff, setStaff] = useState<StaffAccount | null>(null);
   const [snapshot, setSnapshot] = useState<HospitalOperationalSnapshot | null>(
     null
   );
+  const syncVersionRef = React.useRef<number>(0);
   const [activeModule, setActiveModule] = useState<AdminModuleId>("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -170,10 +172,18 @@ export default function AdminDashboardPage() {
         const data = (await res.json()) as {
           snapshot?: HospitalOperationalSnapshot;
           tursoConnected?: boolean;
+          r2Connected?: boolean;
+          syncVersion?: number;
         };
         if (data.snapshot) setSnapshot(data.snapshot);
         if (typeof data.tursoConnected === "boolean") {
           setTursoConnected(data.tursoConnected);
+        }
+        if (typeof data.r2Connected === "boolean") {
+          setR2Connected(data.r2Connected);
+        }
+        if (typeof data.syncVersion === "number") {
+          syncVersionRef.current = data.syncVersion;
         }
       }
     } finally {
@@ -204,6 +214,49 @@ export default function AdminDashboardPage() {
       }
     })();
   }, [loadState]);
+
+  // Adaptive Visibility-Aware Smart Delta Pulse (< 100 bytes/ping, 0 polling in background tabs!)
+  useEffect(() => {
+    if (!staff) return;
+    const intervalMs =
+      staff.role === "reception" ||
+      staff.role === "superadmin" ||
+      staff.role === "cofounder"
+        ? 30_000
+        : 60_000;
+
+    const checkPulse = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      try {
+        const res = await fetch("/api/admin/pulse", { cache: "no-store" });
+        if (!res.ok) return;
+        const pulse = (await res.json()) as { v?: number };
+        if (typeof pulse.v === "number" && pulse.v > syncVersionRef.current) {
+          syncVersionRef.current = pulse.v;
+          await loadState();
+        }
+      } catch {
+        // Silent retry on next visibility cycle
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void checkPulse();
+    }, intervalMs);
+
+    const onVisChange = () => {
+      if (document.visibilityState === "visible") {
+        void checkPulse();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisChange);
+    };
+  }, [staff, loadState]);
 
   // Listen for live public bookings from `/` tabs in the same browser
   useEffect(() => {
@@ -286,8 +339,12 @@ export default function AdminDashboardPage() {
         if (res.ok) {
           const data = (await res.json()) as {
             snapshot?: HospitalOperationalSnapshot;
+            syncVersion?: number;
           };
           if (data.snapshot) setSnapshot(data.snapshot);
+          if (typeof data.syncVersion === "number") {
+            syncVersionRef.current = data.syncVersion;
+          }
           if (toastMsg) showToast(toastMsg);
         }
       } finally {
@@ -737,6 +794,7 @@ export default function AdminDashboardPage() {
                   snapshot={snapshot}
                   staff={staff}
                   tursoConnected={tursoConnected}
+                  r2Connected={r2Connected}
                   onMutate={handleMutate}
                   onNavigateModule={navigateSafely}
                   onOpenAi={(t) => {
@@ -763,6 +821,7 @@ export default function AdminDashboardPage() {
                   snapshot={snapshot}
                   staff={staff}
                   tursoConnected={tursoConnected}
+                  r2Connected={r2Connected}
                   onMutate={handleMutate}
                   onNavigateModule={navigateSafely}
                   onOpenAi={(t) => {

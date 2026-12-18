@@ -5,6 +5,7 @@ import {
   type AdminRole,
   type StaffAccount,
 } from "./adminTypes";
+import { ensureRelationalSchema, tursoBatch, tursoQuery } from "./tursoDb";
 
 export const ADMIN_SESSION_COOKIE = "lbf_admin_session";
 const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
@@ -41,6 +42,31 @@ function base64UrlDecode(input: string): string {
   return Buffer.from(padded.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString(
     "utf8"
   );
+}
+
+export function hashPasswordScrypt(plainPassword: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(plainPassword, salt, 64).toString("hex");
+  return `scrypt$${salt}$${derived}`;
+}
+
+export function verifyPasswordScrypt(
+  plainPassword: string,
+  storedHash: string
+): boolean {
+  const parts = storedHash.split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  try {
+    const [, salt, hashHex] = parts;
+    const expected = Buffer.from(hashHex, "hex");
+    const derived = crypto.scryptSync(plainPassword, salt, 64);
+    return (
+      expected.length === derived.length &&
+      crypto.timingSafeEqual(expected, derived)
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function signAdminSession(staff: StaffAccount): string {
@@ -100,23 +126,124 @@ export async function getServerAdminSession(): Promise<AdminSessionPayload | nul
   return verifyAdminSessionToken(token);
 }
 
-export function authenticateStaffCredentials(
+// Per-staff password hashes kept in memory when Turso is not yet linked
+const memStaffPasswords = new Map<string, string>();
+
+export function getDefaultAccessPassword(): string {
+  return process.env.ADMIN_ACCESS_PASSWORD?.trim() || "LBF2026!";
+}
+
+export async function authenticateStaffCredentialsAsync(
   email: string,
   password: string
-): StaffAccount | null {
+): Promise<{
+  staff: StaffAccount | null;
+  lockedUntil?: string;
+}> {
   const normalized = email.toLowerCase().trim();
+  const pwd = password.trim();
+  if (!normalized || !pwd) return { staff: null };
+
+  const hasSql = await ensureRelationalSchema();
+  if (hasSql) {
+    const q = await tursoQuery(
+      `SELECT id, email, password_hash, name_fr, name_ar, title_fr, title_ar, role,
+              specialty_id, doctor_profile_id, floor_fr, floor_ar, avatar, active,
+              failed_attempts, locked_until, last_login
+       FROM staff_users WHERE lower(email) = ? LIMIT 1`,
+      [normalized]
+    );
+    const row = q?.rows?.[0];
+    if (row) {
+      if (Number(row.active) !== 1) return { staff: null };
+      if (row.locked_until) {
+        const lockMs = new Date(String(row.locked_until)).getTime();
+        if (lockMs > Date.now()) {
+          return { staff: null, lockedUntil: String(row.locked_until) };
+        }
+      }
+      const valid = verifyPasswordScrypt(pwd, String(row.password_hash || ""));
+      if (!valid) {
+        const nextFails = Number(row.failed_attempts || 0) + 1;
+        const lockedUntil =
+          nextFails >= 5
+            ? new Date(Date.now() + 15 * 60 * 1000).toISOString()
+            : null;
+        await tursoBatch([
+          {
+            sql: "UPDATE staff_users SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE id = ?",
+            args: [nextFails, lockedUntil, new Date().toISOString(), String(row.id)],
+          },
+        ]);
+        return { staff: null, lockedUntil: lockedUntil || undefined };
+      }
+
+      const nowStr = new Date().toLocaleTimeString("fr-FR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      await tursoBatch([
+        {
+          sql: "UPDATE staff_users SET failed_attempts = 0, locked_until = NULL, last_login = ?, updated_at = ? WHERE id = ?",
+          args: [`Aujourd'hui • ${nowStr}`, new Date().toISOString(), String(row.id)],
+        },
+      ]);
+
+      return {
+        staff: {
+          id: String(row.id),
+          email: String(row.email),
+          nameFr: String(row.name_fr),
+          nameAr: String(row.name_ar),
+          titleFr: String(row.title_fr),
+          titleAr: String(row.title_ar),
+          role: String(row.role) as AdminRole,
+          specialtyId: row.specialty_id
+            ? (String(row.specialty_id) as StaffAccount["specialtyId"])
+            : undefined,
+          doctorProfileId: row.doctor_profile_id
+            ? String(row.doctor_profile_id)
+            : undefined,
+          floorFr: String(row.floor_fr),
+          floorAr: String(row.floor_ar),
+          avatar: String(row.avatar),
+          active: Number(row.active) === 1,
+          lastLogin: `Aujourd'hui • ${nowStr}`,
+        },
+      };
+    }
+  }
+
+  // Fallback to seeded in-memory accounts (with scrypt verification!)
   const staff = INITIAL_STAFF_ACCOUNTS.find(
     (s) => s.email.toLowerCase() === normalized && s.active
   );
-  if (!staff) return null;
+  if (!staff) return { staff: null };
 
-  const expectedPass =
-    process.env.ADMIN_ACCESS_PASSWORD?.trim() || "LBF2026!";
+  const customHash = memStaffPasswords.get(staff.id);
+  const ok = customHash
+    ? verifyPasswordScrypt(pwd, customHash)
+    : pwd === getDefaultAccessPassword();
 
-  if (password.trim() !== expectedPass) {
-    return null;
+  return { staff: ok ? staff : null };
+}
+
+export async function updateStaffPassword(
+  staffId: string,
+  newPlainPassword: string
+): Promise<boolean> {
+  if (newPlainPassword.trim().length < 8) return false;
+  const hash = hashPasswordScrypt(newPlainPassword.trim());
+  memStaffPasswords.set(staffId, hash);
+  if (await ensureRelationalSchema()) {
+    await tursoBatch([
+      {
+        sql: "UPDATE staff_users SET password_hash = ?, failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE id = ?",
+        args: [hash, new Date().toISOString(), staffId],
+      },
+    ]);
   }
-  return staff;
+  return true;
 }
 
 export function findStaffByRoleForPreview(role: AdminRole): StaffAccount | null {

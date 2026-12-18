@@ -531,6 +531,10 @@ export interface DiagnosticReportRecord {
   summaryFr: string;
   summaryAr: string;
   status: DiagnosticStatus;
+  fileKey?: string;
+  fileName?: string;
+  fileSize?: number;
+  fileMime?: string;
   createdAt: string;
 }
 
@@ -600,6 +604,34 @@ export interface SecurityAuditEntry {
   actionAr: string;
   target: string;
   severity: "info" | "sensitive" | "critical";
+}
+
+export interface SyncPulseState {
+  v: number;
+  appointmentsV: number;
+  roomsV: number;
+  pmaV: number;
+  diagnosticV: number;
+  alertsV: number;
+  devisV: number;
+  updatedAt: string;
+  lastBackupAt?: string;
+  lastBackupKey?: string;
+}
+
+export interface HospitalHealthMetrics {
+  tursoConnected: boolean;
+  r2Connected: boolean;
+  pusherEnabled: boolean;
+  totalRows: number;
+  estimatedDbKb: number;
+  r2FilesCount: number;
+  r2BytesUsed: number;
+  r2QuotaBytes: number;
+  tursoQuotaBytes: number;
+  lastBackupAt?: string;
+  lastBackupKey?: string;
+  syncVersion: number;
 }
 
 export interface HospitalOperationalSnapshot {

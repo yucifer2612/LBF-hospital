@@ -6,6 +6,7 @@ import {
   type AppointmentStatus,
   type DiagnosticReportRecord,
   type HospitalAppointment,
+  type HospitalHealthMetrics,
   type HospitalOperationalSnapshot,
   type HospitalQuoteDevis,
   type HospitalRoom,
@@ -13,11 +14,26 @@ import {
   type OperatingBlockCase,
   type PharmacyStockItem,
   type PmaConfidentialCase,
+  type PmaCryoLocation,
   type PmaStage,
+  type QuoteLineItem,
   type RoomStatus,
   type SecurityAuditEntry,
   type SiteCmsSettings,
+  type SoapClinicalNote,
+  type StaffAccount,
+  type SyncPulseState,
 } from "./adminTypes";
+import { getDefaultAccessPassword, hashPasswordScrypt } from "./adminAuth";
+import {
+  bumpSyncVersion,
+  ensureRelationalSchema,
+  isTursoConfigured,
+  tursoBatch,
+  tursoQuery,
+} from "./tursoDb";
+import { isR2Configured, listR2Objects } from "./r2Storage";
+import { isPusherConfigured, triggerClinicRealtime } from "./realtimeNotify";
 
 function buildInitialSnapshot(): HospitalOperationalSnapshot {
   const now = new Date().toISOString();
@@ -751,157 +767,996 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
   };
 }
 
-// Warm server memory store (survives within warm Vercel serverless instance)
+// Warm server memory store (survives within warm Vercel serverless instance when Turso is not yet linked)
 const globalStore = globalThis as unknown as {
   __lbfHospitalSnapshot?: HospitalOperationalSnapshot;
-  __lbfTursoInitialized?: boolean;
+  __lbfPulse?: SyncPulseState;
 };
 
-// Optional Native Turso Cloud HTTP Persistence (zero extra npm binaries!)
-function getTursoConfig(): { url: string; token: string } | null {
-  const rawUrl =
-    process.env.TURSO_DATABASE_URL?.trim() ||
-    process.env.LIBSQL_URL?.trim();
-  const token =
-    process.env.TURSO_AUTH_TOKEN?.trim() ||
-    process.env.LIBSQL_AUTH_TOKEN?.trim();
-  if (!rawUrl || !token) return null;
-  const httpUrl = rawUrl
-    .replace(/^libsql:\/\//i, "https://")
-    .replace(/\/$/, "");
-  return { url: `${httpUrl}/v2/pipeline`, token };
+function getMemPulse(): SyncPulseState {
+  if (!globalStore.__lbfPulse) {
+    globalStore.__lbfPulse = {
+      v: 1,
+      appointmentsV: 1,
+      roomsV: 1,
+      pmaV: 1,
+      diagnosticV: 1,
+      alertsV: 1,
+      devisV: 1,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  return globalStore.__lbfPulse;
 }
 
-async function tursoPipeline(
-  requests: Record<string, unknown>[]
-): Promise<unknown[] | null> {
-  const cfg = getTursoConfig();
-  if (!cfg) return null;
-  try {
-    const res = await fetch(cfg.url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cfg.token}`,
-      },
-      body: JSON.stringify({ requests }),
-      cache: "no-store",
+export type SyncDomain =
+  | "appointments_v"
+  | "rooms_v"
+  | "pma_v"
+  | "diagnostic_v"
+  | "alerts_v"
+  | "devis_v"
+  | "global_v";
+
+function buildSeedBatch(snap: HospitalOperationalSnapshot) {
+  const now = snap.updatedAt || new Date().toISOString();
+  const defaultHash = hashPasswordScrypt(getDefaultAccessPassword());
+  const stmts: { sql: string; args?: (string | number | boolean | null | undefined)[] }[] = [];
+
+  for (const s of snap.staffAccounts) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO staff_users
+        (id, email, password_hash, name_fr, name_ar, title_fr, title_ar, role, specialty_id, doctor_profile_id, floor_fr, floor_ar, avatar, active, failed_attempts, locked_until, last_login, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
+      args: [
+        s.id,
+        s.email.toLowerCase(),
+        defaultHash,
+        s.nameFr,
+        s.nameAr,
+        s.titleFr,
+        s.titleAr,
+        s.role,
+        s.specialtyId || null,
+        s.doctorProfileId || null,
+        s.floorFr,
+        s.floorAr,
+        s.avatar,
+        s.active ? 1 : 0,
+        s.lastLogin,
+        now,
+      ],
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { results?: unknown[] };
-    return data.results || null;
-  } catch {
-    return null;
   }
+
+  for (const a of snap.appointments) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO appointments
+        (id, reference, specialty_id, specialty_fr, specialty_ar, doctor_id, doctor_name, preferred_day, day_key, time_slot, specific_time, patient_name, patient_phone, notes, clinical_note, allergies, pre_anesthesia_cleared, is_urgent, status, source, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        a.id,
+        a.reference,
+        a.specialtyId,
+        a.specialtyFr,
+        a.specialtyAr,
+        a.doctorId || null,
+        a.doctorName || null,
+        a.preferredDay,
+        a.dayKey || null,
+        a.timeSlot,
+        a.specificTime || null,
+        a.patientName,
+        a.patientPhone,
+        a.notes || null,
+        a.clinicalNote || null,
+        a.allergies || null,
+        a.preAnesthesiaCleared ? 1 : 0,
+        a.isUrgent ? 1 : 0,
+        a.status,
+        a.source,
+        a.createdAt,
+        now,
+      ],
+    });
+    for (const soap of a.soapNotes || []) {
+      stmts.push({
+        sql: `INSERT OR IGNORE INTO soap_notes (id, appointment_id, author_name, motif, observations, plan, follow_up, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          soap.id,
+          a.id,
+          soap.authorName,
+          soap.motif,
+          soap.observations,
+          soap.plan,
+          soap.followUp,
+          soap.createdAt,
+        ],
+      });
+    }
+  }
+
+  for (const r of snap.rooms) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO hospital_rooms
+        (id, number, floor, tier, label_fr, label_ar, status, preparing_since, patient_initials, attending_doctor, service_fr, service_ar, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        r.id,
+        r.number,
+        r.floor,
+        r.tier,
+        r.labelFr,
+        r.labelAr,
+        r.status,
+        r.preparingSince || null,
+        r.patientInitials || null,
+        r.attendingDoctor || null,
+        r.serviceFr || null,
+        r.serviceAr || null,
+        r.updatedAt,
+      ],
+    });
+  }
+
+  for (const c of snap.orSchedule) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO or_schedule
+        (id, block_name_fr, block_name_ar, time_slot, procedure_fr, procedure_ar, surgeon, anesthetist, patient_code, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        c.id,
+        c.blockNameFr,
+        c.blockNameAr,
+        c.time,
+        c.procedureFr,
+        c.procedureAr,
+        c.surgeon,
+        c.anesthetist,
+        c.patientCode,
+        c.status,
+      ],
+    });
+  }
+
+  for (const p of snap.pmaCases) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO pma_cases
+        (id, code, couple_initials, lead_doctor, embryologist, protocol_fr, protocol_ar, stage, next_milestone_fr, next_milestone_ar, cryo_stored, priority, cycle_day, amh, estradiol, follicles_count, witness_primary, witness_secondary, witness_verified, witness_verified_at, cryo_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        p.id,
+        p.code,
+        p.coupleInitials,
+        p.leadDoctor,
+        p.embryologist,
+        p.protocolFr,
+        p.protocolAr,
+        p.stage,
+        p.nextMilestoneFr,
+        p.nextMilestoneAr,
+        p.cryoStored ? 1 : 0,
+        p.priority,
+        p.cycleDay,
+        p.amh,
+        p.estradiol,
+        p.folliclesCount,
+        p.witnessPrimary,
+        p.witnessSecondary,
+        p.witnessVerified ? 1 : 0,
+        p.witnessVerifiedAt || null,
+        p.cryoLocation ? JSON.stringify(p.cryoLocation) : null,
+        now,
+      ],
+    });
+  }
+
+  for (const rep of snap.diagnosticReports) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO diagnostic_reports
+        (id, access_code, birth_date, patient_name, category, exam_title_fr, exam_title_ar, equipment, validated_by, summary_fr, summary_ar, status, file_key, file_name, file_size, file_mime, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        rep.id,
+        rep.accessCode,
+        rep.birthDate,
+        rep.patientName,
+        rep.category,
+        rep.examTitleFr,
+        rep.examTitleAr,
+        rep.equipment,
+        rep.validatedBy,
+        rep.summaryFr,
+        rep.summaryAr,
+        rep.status,
+        rep.fileKey || null,
+        rep.fileName || null,
+        rep.fileSize || null,
+        rep.fileMime || null,
+        rep.createdAt,
+        now,
+      ],
+    });
+  }
+
+  for (const ph of snap.pharmacyStock) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO pharmacy_stock
+        (id, name_fr, name_ar, category_fr, category_ar, quantity, unit, min_threshold, expiry, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        ph.id,
+        ph.nameFr,
+        ph.nameAr,
+        ph.categoryFr,
+        ph.categoryAr,
+        ph.quantity,
+        ph.unit,
+        ph.minThreshold,
+        ph.expiry,
+        ph.status,
+      ],
+    });
+  }
+
+  for (const al of snap.interFloorAlerts) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO interfloor_alerts
+        (id, timestamp, from_floor, to_floor, title_fr, title_ar, detail_fr, detail_ar, severity, acknowledged, acknowledged_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        al.id,
+        al.timestamp,
+        al.fromFloor,
+        al.toFloor,
+        al.titleFr,
+        al.titleAr,
+        al.detailFr,
+        al.detailAr,
+        al.severity,
+        al.acknowledged ? 1 : 0,
+        al.acknowledgedBy || null,
+      ],
+    });
+  }
+
+  for (const q of snap.quotesDevis) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO quotes_devis
+        (id, reference, patient_name, patient_phone, pole_fr, pole_ar, items_json, total_dzd, status, created_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        q.id,
+        q.reference,
+        q.patientName,
+        q.patientPhone,
+        q.poleFr,
+        q.poleAr,
+        JSON.stringify(q.items),
+        q.totalDzd,
+        q.status,
+        q.createdBy,
+        q.createdAt,
+      ],
+    });
+  }
+
+  stmts.push({
+    sql: `INSERT OR IGNORE INTO cms_settings (id, payload_json, updated_at) VALUES (1, ?, ?)`,
+    args: [JSON.stringify(snap.cmsSettings), now],
+  });
+
+  for (const aud of snap.auditLogs) {
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO audit_logs (id, timestamp, actor_name, actor_role, action_fr, action_ar, target, severity)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        aud.id,
+        aud.timestamp,
+        aud.actorName,
+        aud.actorRole,
+        aud.actionFr,
+        aud.actionAr,
+        aud.target,
+        aud.severity,
+      ],
+    });
+  }
+
+  stmts.push({
+    sql: `INSERT OR IGNORE INTO sync_versions (id, global_v, appointments_v, rooms_v, pma_v, diagnostic_v, alerts_v, devis_v, updated_at)
+          VALUES (1, 1, 1, 1, 1, 1, 1, 1, ?)`,
+    args: [now],
+  });
+
+  return stmts;
 }
 
-async function ensureTursoTable(): Promise<boolean> {
-  if (!getTursoConfig()) return false;
-  if (globalStore.__lbfTursoInitialized) return true;
-  const r = await tursoPipeline([
-    {
-      type: "execute",
-      stmt: {
-        sql: "CREATE TABLE IF NOT EXISTS lbf_state_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated_at TEXT NOT NULL)",
-      },
-    },
-    { type: "close" },
-  ]);
-  if (r) {
-    globalStore.__lbfTursoInitialized = true;
-    return true;
+async function readSnapshotFromTurso(): Promise<HospitalOperationalSnapshot | null> {
+  const ready = await ensureRelationalSchema();
+  if (!ready) return null;
+
+  const countCheck = await tursoQuery("SELECT COUNT(*) AS cnt FROM staff_users");
+  if (!countCheck) return null;
+
+  if (Number(countCheck.rows[0]?.cnt || 0) === 0) {
+    const seed = buildInitialSnapshot();
+    await tursoBatch(buildSeedBatch(seed));
+    return seed;
   }
-  return false;
+
+  // Paginated indexed read across all normalized tables (keeps row reads tiny even after years!)
+  const batch = await tursoBatch([
+    { sql: "SELECT * FROM appointments ORDER BY created_at DESC LIMIT 50" },
+    { sql: "SELECT * FROM soap_notes ORDER BY created_at DESC LIMIT 120" },
+    { sql: "SELECT * FROM hospital_rooms ORDER BY floor ASC, number ASC" },
+    { sql: "SELECT * FROM or_schedule ORDER BY id ASC" },
+    { sql: "SELECT * FROM pma_cases ORDER BY updated_at DESC LIMIT 40" },
+    { sql: "SELECT * FROM diagnostic_reports ORDER BY created_at DESC LIMIT 40" },
+    { sql: "SELECT * FROM pharmacy_stock ORDER BY id ASC" },
+    { sql: "SELECT * FROM interfloor_alerts ORDER BY timestamp DESC LIMIT 30" },
+    { sql: "SELECT * FROM quotes_devis ORDER BY created_at DESC LIMIT 40" },
+    {
+      sql: "SELECT id, email, name_fr, name_ar, title_fr, title_ar, role, specialty_id, doctor_profile_id, floor_fr, floor_ar, avatar, active, last_login FROM staff_users ORDER BY id ASC",
+    },
+    { sql: "SELECT payload_json, updated_at FROM cms_settings WHERE id = 1 LIMIT 1" },
+    { sql: "SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 60" },
+  ]);
+
+  if (!batch) return null;
+
+  const soapByApt = new Map<string, SoapClinicalNote[]>();
+  for (const row of batch[1].rows) {
+    const aptId = String(row.appointment_id || "");
+    const list = soapByApt.get(aptId) || [];
+    list.push({
+      id: String(row.id),
+      createdAt: String(row.created_at),
+      authorName: String(row.author_name),
+      motif: String(row.motif),
+      observations: String(row.observations),
+      plan: String(row.plan),
+      followUp: String(row.follow_up),
+    });
+    soapByApt.set(aptId, list);
+  }
+
+  const appointments: HospitalAppointment[] = batch[0].rows.map((r) => ({
+    id: String(r.id),
+    reference: String(r.reference),
+    specialtyId: String(r.specialty_id) as HospitalAppointment["specialtyId"],
+    specialtyFr: String(r.specialty_fr),
+    specialtyAr: String(r.specialty_ar),
+    doctorId: r.doctor_id ? String(r.doctor_id) : undefined,
+    doctorName: r.doctor_name ? String(r.doctor_name) : undefined,
+    preferredDay: String(r.preferred_day),
+    dayKey: r.day_key ? (String(r.day_key) as HospitalAppointment["dayKey"]) : undefined,
+    timeSlot: r.time_slot === "afternoon" ? "afternoon" : "morning",
+    specificTime: r.specific_time ? String(r.specific_time) : undefined,
+    patientName: String(r.patient_name),
+    patientPhone: String(r.patient_phone),
+    notes: r.notes ? String(r.notes) : undefined,
+    clinicalNote: r.clinical_note ? String(r.clinical_note) : undefined,
+    allergies: r.allergies ? String(r.allergies) : undefined,
+    preAnesthesiaCleared: Number(r.pre_anesthesia_cleared || 0) === 1,
+    soapNotes: soapByApt.get(String(r.id)) || [],
+    isUrgent: Number(r.is_urgent || 0) === 1,
+    status: String(r.status) as AppointmentStatus,
+    source: String(r.source) as HospitalAppointment["source"],
+    createdAt: String(r.created_at),
+  }));
+
+  const rooms: HospitalRoom[] = batch[2].rows.map((r) => ({
+    id: String(r.id),
+    number: String(r.number),
+    floor: (Number(r.floor) as 2 | 3 | 4) || 3,
+    tier: String(r.tier) as HospitalRoom["tier"],
+    labelFr: String(r.label_fr),
+    labelAr: String(r.label_ar),
+    status: String(r.status) as RoomStatus,
+    preparingSince: r.preparing_since ? String(r.preparing_since) : undefined,
+    patientInitials: r.patient_initials ? String(r.patient_initials) : undefined,
+    attendingDoctor: r.attending_doctor ? String(r.attending_doctor) : undefined,
+    serviceFr: r.service_fr ? String(r.service_fr) : undefined,
+    serviceAr: r.service_ar ? String(r.service_ar) : undefined,
+    updatedAt: String(r.updated_at),
+  }));
+
+  const orSchedule: OperatingBlockCase[] = batch[3].rows.map((r) => ({
+    id: String(r.id),
+    blockNameFr: String(r.block_name_fr),
+    blockNameAr: String(r.block_name_ar),
+    time: String(r.time_slot),
+    procedureFr: String(r.procedure_fr),
+    procedureAr: String(r.procedure_ar),
+    surgeon: String(r.surgeon),
+    anesthetist: String(r.anesthetist),
+    patientCode: String(r.patient_code),
+    status: String(r.status) as OperatingBlockCase["status"],
+  }));
+
+  const pmaCases: PmaConfidentialCase[] = batch[4].rows.map((r) => {
+    let cryoLocation: PmaCryoLocation | undefined;
+    if (r.cryo_json) {
+      try {
+        cryoLocation = JSON.parse(String(r.cryo_json)) as PmaCryoLocation;
+      } catch {
+        cryoLocation = undefined;
+      }
+    }
+    return {
+      id: String(r.id),
+      code: String(r.code),
+      coupleInitials: String(r.couple_initials),
+      leadDoctor: String(r.lead_doctor),
+      embryologist: String(r.embryologist),
+      protocolFr: String(r.protocol_fr),
+      protocolAr: String(r.protocol_ar),
+      stage: String(r.stage) as PmaStage,
+      nextMilestoneFr: String(r.next_milestone_fr),
+      nextMilestoneAr: String(r.next_milestone_ar),
+      cryoStored: Number(r.cryo_stored || 0) === 1,
+      priority:
+        r.priority === "monitoring_today" ? "monitoring_today" : "standard",
+      cycleDay: Number(r.cycle_day || 1),
+      amh: String(r.amh || ""),
+      estradiol: String(r.estradiol || ""),
+      folliclesCount: Number(r.follicles_count || 0),
+      witnessPrimary: String(r.witness_primary || ""),
+      witnessSecondary: String(r.witness_secondary || ""),
+      witnessVerified: Number(r.witness_verified || 0) === 1,
+      witnessVerifiedAt: r.witness_verified_at
+        ? String(r.witness_verified_at)
+        : undefined,
+      cryoLocation,
+    };
+  });
+
+  const diagnosticReports: DiagnosticReportRecord[] = batch[5].rows.map((r) => ({
+    id: String(r.id),
+    accessCode: String(r.access_code),
+    birthDate: String(r.birth_date),
+    patientName: String(r.patient_name),
+    category: r.category === "radiology" ? "radiology" : "lab",
+    examTitleFr: String(r.exam_title_fr),
+    examTitleAr: String(r.exam_title_ar),
+    equipment: String(r.equipment),
+    validatedBy: String(r.validated_by),
+    summaryFr: String(r.summary_fr),
+    summaryAr: String(r.summary_ar),
+    status: String(r.status) as DiagnosticReportRecord["status"],
+    fileKey: r.file_key ? String(r.file_key) : undefined,
+    fileName: r.file_name ? String(r.file_name) : undefined,
+    fileSize: r.file_size ? Number(r.file_size) : undefined,
+    fileMime: r.file_mime ? String(r.file_mime) : undefined,
+    createdAt: String(r.created_at),
+  }));
+
+  const pharmacyStock: PharmacyStockItem[] = batch[6].rows.map((r) => ({
+    id: String(r.id),
+    nameFr: String(r.name_fr),
+    nameAr: String(r.name_ar),
+    categoryFr: String(r.category_fr),
+    categoryAr: String(r.category_ar),
+    quantity: Number(r.quantity || 0),
+    unit: String(r.unit),
+    minThreshold: Number(r.min_threshold || 0),
+    expiry: String(r.expiry),
+    status: String(r.status) as PharmacyStockItem["status"],
+  }));
+
+  const interFloorAlerts: InterFloorAlert[] = batch[7].rows.map((r) => ({
+    id: String(r.id),
+    timestamp: String(r.timestamp),
+    fromFloor: String(r.from_floor),
+    toFloor: String(r.to_floor),
+    titleFr: String(r.title_fr),
+    titleAr: String(r.title_ar),
+    detailFr: String(r.detail_fr),
+    detailAr: String(r.detail_ar),
+    severity: String(r.severity) as InterFloorAlert["severity"],
+    acknowledged: Number(r.acknowledged || 0) === 1,
+    acknowledgedBy: r.acknowledged_by ? String(r.acknowledged_by) : undefined,
+  }));
+
+  const quotesDevis: HospitalQuoteDevis[] = batch[8].rows.map((r) => {
+    let items: QuoteLineItem[] = [];
+    try {
+      items = JSON.parse(String(r.items_json || "[]")) as QuoteLineItem[];
+    } catch {
+      items = [];
+    }
+    return {
+      id: String(r.id),
+      reference: String(r.reference),
+      patientName: String(r.patient_name),
+      patientPhone: String(r.patient_phone),
+      poleFr: String(r.pole_fr),
+      poleAr: String(r.pole_ar),
+      items,
+      totalDzd: Number(r.total_dzd || 0),
+      status: String(r.status) as HospitalQuoteDevis["status"],
+      createdBy: String(r.created_by),
+      createdAt: String(r.created_at),
+    };
+  });
+
+  const staffAccounts: StaffAccount[] = batch[9].rows.map((r) => ({
+    id: String(r.id),
+    email: String(r.email),
+    nameFr: String(r.name_fr),
+    nameAr: String(r.name_ar),
+    titleFr: String(r.title_fr),
+    titleAr: String(r.title_ar),
+    role: String(r.role) as AdminRole,
+    specialtyId: r.specialty_id
+      ? (String(r.specialty_id) as StaffAccount["specialtyId"])
+      : undefined,
+    doctorProfileId: r.doctor_profile_id ? String(r.doctor_profile_id) : undefined,
+    floorFr: String(r.floor_fr),
+    floorAr: String(r.floor_ar),
+    avatar: String(r.avatar),
+    active: Number(r.active || 0) === 1,
+    lastLogin: String(r.last_login || ""),
+  }));
+
+  const fallbackCms = buildInitialSnapshot().cmsSettings;
+  let cmsSettings: SiteCmsSettings = fallbackCms;
+  if (batch[10].rows[0]?.payload_json) {
+    try {
+      cmsSettings = {
+        ...fallbackCms,
+        ...(JSON.parse(String(batch[10].rows[0].payload_json)) as Partial<SiteCmsSettings>),
+      };
+    } catch {
+      cmsSettings = fallbackCms;
+    }
+  }
+
+  const auditLogs: SecurityAuditEntry[] = batch[11].rows.map((r) => ({
+    id: String(r.id),
+    timestamp: String(r.timestamp),
+    actorName: String(r.actor_name),
+    actorRole: String(r.actor_role) as AdminRole,
+    actionFr: String(r.action_fr),
+    actionAr: String(r.action_ar),
+    target: String(r.target),
+    severity: String(r.severity) as SecurityAuditEntry["severity"],
+  }));
+
+  return {
+    appointments,
+    rooms,
+    orSchedule,
+    pmaCases,
+    diagnosticReports,
+    pharmacyStock,
+    interFloorAlerts,
+    quotesDevis,
+    staffAccounts,
+    cmsSettings,
+    auditLogs,
+    updatedAt: String(batch[10].rows[0]?.updated_at || new Date().toISOString()),
+  };
 }
 
 export async function loadHospitalSnapshot(): Promise<HospitalOperationalSnapshot> {
-  const hasTurso = await ensureTursoTable();
-  if (hasTurso) {
-    const results = await tursoPipeline([
-      {
-        type: "execute",
-        stmt: {
-          sql: "SELECT v FROM lbf_state_kv WHERE k = 'snapshot_v1' LIMIT 1",
-        },
-      },
-      { type: "close" },
-    ]);
-    const firstRes = results?.[0] as
-      | {
-          response?: {
-            result?: { rows?: { value?: string }[][] };
-          };
-        }
-      | undefined;
-    const rawJson = firstRes?.response?.result?.rows?.[0]?.[0]?.value;
-    if (rawJson) {
-      try {
-        const seed = buildInitialSnapshot();
-        const parsed = JSON.parse(rawJson) as Partial<HospitalOperationalSnapshot>;
-        const hydrated: HospitalOperationalSnapshot = {
-          ...seed,
-          ...parsed,
-          interFloorAlerts: Array.isArray(parsed.interFloorAlerts)
-            ? parsed.interFloorAlerts
-            : seed.interFloorAlerts,
-          quotesDevis: Array.isArray(parsed.quotesDevis)
-            ? parsed.quotesDevis
-            : seed.quotesDevis,
-          pmaCases: Array.isArray(parsed.pmaCases)
-            ? parsed.pmaCases.map((c, idx) => ({
-                ...(seed.pmaCases[idx] || seed.pmaCases[0]),
-                ...c,
-              }))
-            : seed.pmaCases,
-        };
-        globalStore.__lbfHospitalSnapshot = hydrated;
-        return hydrated;
-      } catch {
-        // Fall through to seed
-      }
+  if (isTursoConfigured()) {
+    const sqlSnap = await readSnapshotFromTurso();
+    if (sqlSnap) {
+      globalStore.__lbfHospitalSnapshot = sqlSnap;
+      return sqlSnap;
     }
   }
 
   if (!globalStore.__lbfHospitalSnapshot) {
     globalStore.__lbfHospitalSnapshot = buildInitialSnapshot();
-    if (hasTurso) {
-      await saveHospitalSnapshot(globalStore.__lbfHospitalSnapshot);
-    }
   }
   return globalStore.__lbfHospitalSnapshot;
 }
 
 export async function saveHospitalSnapshot(
-  snapshot: HospitalOperationalSnapshot
+  snapshot: HospitalOperationalSnapshot,
+  domain: SyncDomain = "global_v"
 ): Promise<void> {
-  snapshot.updatedAt = new Date().toISOString();
+  const now = new Date().toISOString();
+  snapshot.updatedAt = now;
   globalStore.__lbfHospitalSnapshot = snapshot;
 
-  const hasTurso = await ensureTursoTable();
-  if (hasTurso) {
-    await tursoPipeline([
-      {
-        type: "execute",
-        stmt: {
-          sql: "INSERT INTO lbf_state_kv (k, v, updated_at) VALUES ('snapshot_v1', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at",
+  // Update in-memory sync version immediately
+  const pulse = getMemPulse();
+  pulse.v += 1;
+  pulse.updatedAt = now;
+  if (domain === "appointments_v") pulse.appointmentsV += 1;
+  if (domain === "rooms_v") pulse.roomsV += 1;
+  if (domain === "pma_v") pulse.pmaV += 1;
+  if (domain === "diagnostic_v") pulse.diagnosticV += 1;
+  if (domain === "alerts_v") pulse.alertsV += 1;
+  if (domain === "devis_v") pulse.devisV += 1;
+
+  if (await ensureRelationalSchema()) {
+    const stmts: { sql: string; args?: (string | number | boolean | null | undefined)[] }[] = [];
+
+    if (domain === "global_v" || domain === "appointments_v") {
+      for (const a of snapshot.appointments.slice(0, 50)) {
+        stmts.push({
+          sql: `INSERT INTO appointments
+            (id, reference, specialty_id, specialty_fr, specialty_ar, doctor_id, doctor_name, preferred_day, day_key, time_slot, specific_time, patient_name, patient_phone, notes, clinical_note, allergies, pre_anesthesia_cleared, is_urgent, status, source, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              status = excluded.status,
+              specific_time = excluded.specific_time,
+              clinical_note = excluded.clinical_note,
+              allergies = excluded.allergies,
+              pre_anesthesia_cleared = excluded.pre_anesthesia_cleared,
+              is_urgent = excluded.is_urgent,
+              updated_at = excluded.updated_at`,
           args: [
-            { type: "text", value: JSON.stringify(snapshot) },
-            { type: "text", value: snapshot.updatedAt },
+            a.id,
+            a.reference,
+            a.specialtyId,
+            a.specialtyFr,
+            a.specialtyAr,
+            a.doctorId || null,
+            a.doctorName || null,
+            a.preferredDay,
+            a.dayKey || null,
+            a.timeSlot,
+            a.specificTime || null,
+            a.patientName,
+            a.patientPhone,
+            a.notes || null,
+            a.clinicalNote || null,
+            a.allergies || null,
+            a.preAnesthesiaCleared ? 1 : 0,
+            a.isUrgent ? 1 : 0,
+            a.status,
+            a.source,
+            a.createdAt,
+            now,
           ],
-        },
+        });
+        for (const soap of a.soapNotes || []) {
+          stmts.push({
+            sql: `INSERT OR IGNORE INTO soap_notes (id, appointment_id, author_name, motif, observations, plan, follow_up, created_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [
+              soap.id,
+              a.id,
+              soap.authorName,
+              soap.motif,
+              soap.observations,
+              soap.plan,
+              soap.followUp,
+              soap.createdAt,
+            ],
+          });
+        }
+      }
+    }
+
+    if (domain === "global_v" || domain === "rooms_v") {
+      for (const r of snapshot.rooms) {
+        stmts.push({
+          sql: `UPDATE hospital_rooms SET status = ?, preparing_since = ?, patient_initials = ?, updated_at = ? WHERE id = ?`,
+          args: [
+            r.status,
+            r.preparingSince || null,
+            r.patientInitials || null,
+            r.updatedAt,
+            r.id,
+          ],
+        });
+      }
+    }
+
+    if (domain === "global_v" || domain === "pma_v") {
+      for (const p of snapshot.pmaCases) {
+        stmts.push({
+          sql: `UPDATE pma_cases SET stage = ?, witness_secondary = ?, witness_verified = ?, witness_verified_at = ?, updated_at = ? WHERE id = ?`,
+          args: [
+            p.stage,
+            p.witnessSecondary,
+            p.witnessVerified ? 1 : 0,
+            p.witnessVerifiedAt || null,
+            now,
+            p.id,
+          ],
+        });
+      }
+    }
+
+    if (domain === "global_v" || domain === "diagnostic_v") {
+      for (const rep of snapshot.diagnosticReports.slice(0, 40)) {
+        stmts.push({
+          sql: `INSERT INTO diagnostic_reports
+            (id, access_code, birth_date, patient_name, category, exam_title_fr, exam_title_ar, equipment, validated_by, summary_fr, summary_ar, status, file_key, file_name, file_size, file_mime, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              status = excluded.status,
+              validated_by = excluded.validated_by,
+              file_key = excluded.file_key,
+              file_name = excluded.file_name,
+              file_size = excluded.file_size,
+              file_mime = excluded.file_mime,
+              updated_at = excluded.updated_at`,
+          args: [
+            rep.id,
+            rep.accessCode,
+            rep.birthDate,
+            rep.patientName,
+            rep.category,
+            rep.examTitleFr,
+            rep.examTitleAr,
+            rep.equipment,
+            rep.validatedBy,
+            rep.summaryFr,
+            rep.summaryAr,
+            rep.status,
+            rep.fileKey || null,
+            rep.fileName || null,
+            rep.fileSize || null,
+            rep.fileMime || null,
+            rep.createdAt,
+            now,
+          ],
+        });
+      }
+      for (const ph of snapshot.pharmacyStock) {
+        stmts.push({
+          sql: `UPDATE pharmacy_stock SET quantity = ?, status = ? WHERE id = ?`,
+          args: [ph.quantity, ph.status, ph.id],
+        });
+      }
+    }
+
+    if (domain === "global_v" || domain === "alerts_v") {
+      for (const al of snapshot.interFloorAlerts.slice(0, 30)) {
+        stmts.push({
+          sql: `INSERT INTO interfloor_alerts
+            (id, timestamp, from_floor, to_floor, title_fr, title_ar, detail_fr, detail_ar, severity, acknowledged, acknowledged_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET acknowledged = excluded.acknowledged, acknowledged_by = excluded.acknowledged_by`,
+          args: [
+            al.id,
+            al.timestamp,
+            al.fromFloor,
+            al.toFloor,
+            al.titleFr,
+            al.titleAr,
+            al.detailFr,
+            al.detailAr,
+            al.severity,
+            al.acknowledged ? 1 : 0,
+            al.acknowledgedBy || null,
+          ],
+        });
+      }
+    }
+
+    if (domain === "global_v" || domain === "devis_v") {
+      for (const q of snapshot.quotesDevis.slice(0, 40)) {
+        stmts.push({
+          sql: `INSERT INTO quotes_devis
+            (id, reference, patient_name, patient_phone, pole_fr, pole_ar, items_json, total_dzd, status, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET status = excluded.status`,
+          args: [
+            q.id,
+            q.reference,
+            q.patientName,
+            q.patientPhone,
+            q.poleFr,
+            q.poleAr,
+            JSON.stringify(q.items),
+            q.totalDzd,
+            q.status,
+            q.createdBy,
+            q.createdAt,
+          ],
+        });
+      }
+    }
+
+    if (domain === "global_v") {
+      stmts.push({
+        sql: `INSERT INTO cms_settings (id, payload_json, updated_at) VALUES (1, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at`,
+        args: [JSON.stringify(snapshot.cmsSettings), now],
+      });
+      for (const u of snapshot.staffAccounts) {
+        stmts.push({
+          sql: `UPDATE staff_users SET active = ?, updated_at = ? WHERE id = ?`,
+          args: [u.active ? 1 : 0, now, u.id],
+        });
+      }
+    }
+
+    // Always append latest audit log entries (INSERT OR IGNORE keeps writes minimal!)
+    for (const aud of snapshot.auditLogs.slice(0, 3)) {
+      stmts.push({
+        sql: `INSERT OR IGNORE INTO audit_logs (id, timestamp, actor_name, actor_role, action_fr, action_ar, target, severity)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          aud.id,
+          aud.timestamp,
+          aud.actorName,
+          aud.actorRole,
+          aud.actionFr,
+          aud.actionAr,
+          aud.target,
+          aud.severity,
+        ],
+      });
+    }
+
+    if (stmts.length > 0) {
+      await tursoBatch(stmts);
+    }
+    await bumpSyncVersion(domain);
+  }
+
+  // Optional zero-CPU Pusher fan-out (no-op unless PUSHER_* vars are configured)
+  await triggerClinicRealtime(domain, pulse.v);
+}
+
+export async function getSyncPulse(): Promise<SyncPulseState> {
+  if (await ensureRelationalSchema()) {
+    const q = await tursoQuery(
+      "SELECT global_v, appointments_v, rooms_v, pma_v, diagnostic_v, alerts_v, devis_v, updated_at, last_backup_at, last_backup_key FROM sync_versions WHERE id = 1 LIMIT 1"
+    );
+    const r = q?.rows?.[0];
+    if (r) {
+      return {
+        v: Number(r.global_v || 1),
+        appointmentsV: Number(r.appointments_v || 1),
+        roomsV: Number(r.rooms_v || 1),
+        pmaV: Number(r.pma_v || 1),
+        diagnosticV: Number(r.diagnostic_v || 1),
+        alertsV: Number(r.alerts_v || 1),
+        devisV: Number(r.devis_v || 1),
+        updatedAt: String(r.updated_at || new Date().toISOString()),
+        lastBackupAt: r.last_backup_at ? String(r.last_backup_at) : undefined,
+        lastBackupKey: r.last_backup_key ? String(r.last_backup_key) : undefined,
+      };
+    }
+  }
+  return getMemPulse();
+}
+
+export async function recordBackupMetadata(backupKey: string): Promise<void> {
+  const now = new Date().toISOString();
+  const mem = getMemPulse();
+  mem.lastBackupAt = now;
+  mem.lastBackupKey = backupKey;
+
+  if (await ensureRelationalSchema()) {
+    await tursoBatch([
+      {
+        sql: `INSERT INTO sync_versions (id, global_v, appointments_v, rooms_v, pma_v, diagnostic_v, alerts_v, devis_v, updated_at, last_backup_at, last_backup_key)
+              VALUES (1, 1, 1, 1, 1, 1, 1, 1, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET last_backup_at = excluded.last_backup_at, last_backup_key = excluded.last_backup_key`,
+        args: [now, now, backupKey],
       },
-      { type: "close" },
     ]);
   }
 }
 
+export async function getHospitalHealthMetrics(): Promise<HospitalHealthMetrics> {
+  const snap = await loadHospitalSnapshot();
+  const pulse = await getSyncPulse();
+  let totalRows =
+    snap.appointments.length +
+    snap.rooms.length +
+    snap.pmaCases.length +
+    snap.diagnosticReports.length +
+    snap.pharmacyStock.length +
+    snap.interFloorAlerts.length +
+    snap.quotesDevis.length +
+    snap.staffAccounts.length +
+    snap.auditLogs.length;
+
+  if (await ensureRelationalSchema()) {
+    const counts = await tursoBatch([
+      { sql: "SELECT COUNT(*) AS c FROM appointments" },
+      { sql: "SELECT COUNT(*) AS c FROM soap_notes" },
+      { sql: "SELECT COUNT(*) AS c FROM diagnostic_reports" },
+      { sql: "SELECT COUNT(*) AS c FROM pma_cases" },
+      { sql: "SELECT COUNT(*) AS c FROM quotes_devis" },
+      { sql: "SELECT COUNT(*) AS c FROM audit_logs" },
+    ]);
+    if (counts) {
+      totalRows = counts.reduce((acc, q) => acc + Number(q.rows[0]?.c || 0), 0) + 25;
+    }
+  }
+
+  let r2FilesCount = 0;
+  let r2BytesUsed = 0;
+  const r2Connected = isR2Configured();
+  if (r2Connected) {
+    const objs = await listR2Objects("");
+    if (objs) {
+      r2FilesCount = objs.length;
+      r2BytesUsed = objs.reduce((sum, o) => sum + o.size, 0);
+    }
+  }
+
+  return {
+    tursoConnected: isTursoConfigured(),
+    r2Connected,
+    pusherEnabled: isPusherConfigured(),
+    totalRows,
+    estimatedDbKb: Math.max(32, Math.round(totalRows * 1.4)),
+    r2FilesCount,
+    r2BytesUsed,
+    r2QuotaBytes: 10 * 1024 * 1024 * 1024, // 10 GB Free Tier
+    tursoQuotaBytes: 5 * 1024 * 1024 * 1024, // 5 GB Free Tier
+    lastBackupAt: pulse.lastBackupAt,
+    lastBackupKey: pulse.lastBackupKey,
+    syncVersion: pulse.v,
+  };
+}
+
+export async function findDiagnosticReportById(
+  id: string
+): Promise<DiagnosticReportRecord | null> {
+  const snap = await loadHospitalSnapshot();
+  return snap.diagnosticReports.find((r) => r.id === id) || null;
+}
+
+export async function findPublishedReportForPatient(
+  code: string,
+  birthDate: string
+): Promise<{
+  report: DiagnosticReportRecord;
+  appointments: Pick<
+    HospitalAppointment,
+    "reference" | "specialtyFr" | "specialtyAr" | "doctorName" | "preferredDay" | "specificTime" | "status"
+  >[];
+} | null> {
+  const snap = await loadHospitalSnapshot();
+  const normalizedCode = code.trim().toUpperCase();
+  const normalizedBirth = birthDate.trim();
+  const matched = snap.diagnosticReports.find(
+    (r) =>
+      r.status === "published" &&
+      r.accessCode.toUpperCase() === normalizedCode &&
+      (!r.birthDate || !normalizedBirth || r.birthDate === normalizedBirth)
+  );
+  if (!matched) return null;
+
+  // Strictly return ONLY appointments matching this specific patient name
+  const tokens = matched.patientName
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+  const matchingApts = snap.appointments
+    .filter((a) => {
+      const target = a.patientName.toLowerCase();
+      return tokens.length > 0 && tokens.every((t) => target.includes(t));
+    })
+    .slice(0, 5)
+    .map((a) => ({
+      reference: a.reference,
+      specialtyFr: a.specialtyFr,
+      specialtyAr: a.specialtyAr,
+      doctorName: a.doctorName,
+      preferredDay: a.preferredDay,
+      specificTime: a.specificTime,
+      status: a.status,
+    }));
+
+  return { report: matched, appointments: matchingApts };
+}
+
 export function isTursoCloudConnected(): boolean {
-  return Boolean(getTursoConfig());
+  return isTursoConfigured();
 }
 
 /**
- * Strictly scopes the operational snapshot to the signed-in staff role (RBAC enforcement).
- * Ensures unauthorized roles NEVER receive confidential PMA dossiers or admin audit trails.
+ * Strictly scopes the operational snapshot to the signed-in staff role (Zero-Trust RBAC enforcement).
+ * Ensures unauthorized roles NEVER receive confidential PMA dossiers, private doctor SOAP notes, or audit trails.
  */
 export function scopeSnapshotForRole(
   snapshot: HospitalOperationalSnapshot,
@@ -931,9 +1786,18 @@ export function scopeSnapshotForRole(
     );
   }
 
+  // Strip confidential clinical SOAP notes from non-clinical roles (e.g., reception)
+  const privacyScopedAppointments = def.canUseClinicalScribe
+    ? scopedAppointments
+    : scopedAppointments.map((a) => ({
+        ...a,
+        soapNotes: undefined,
+        clinicalNote: undefined,
+      }));
+
   return {
     ...snapshot,
-    appointments: scopedAppointments,
+    appointments: privacyScopedAppointments,
     pmaCases: def.canViewPmaConfidential ? snapshot.pmaCases : [],
     quotesDevis:
       def.canViewFinancials || def.canCreateDevis ? snapshot.quotesDevis : [],
@@ -1044,7 +1908,7 @@ export async function addPublicAppointmentToStore(
     target: created.reference,
     severity: input.isUrgent ? "critical" : "info",
   });
-  await saveHospitalSnapshot(snap);
+  await saveHospitalSnapshot(snap, "appointments_v");
   return created;
 }
 
