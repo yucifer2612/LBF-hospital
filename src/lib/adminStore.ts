@@ -33,6 +33,12 @@ import {
   tursoQuery,
 } from "./tursoDb";
 import { isR2Configured, listR2Objects } from "./r2Storage";
+import {
+  loadSnapshotFromR2Vault,
+  readR2SyncPulse,
+  saveSnapshotToR2Vault,
+  writeR2SyncPulse,
+} from "./r2VaultStore";
 import { isPusherConfigured, triggerClinicRealtime } from "./realtimeNotify";
 
 function buildInitialSnapshot(): HospitalOperationalSnapshot {
@@ -1350,6 +1356,26 @@ export async function loadHospitalSnapshot(): Promise<HospitalOperationalSnapsho
     }
   }
 
+  if (isR2Configured()) {
+    // Ultra-fast 140-byte sync check: skip re-fetching domain files if warm cache is already up-to-date
+    const remotePulse = await readR2SyncPulse();
+    if (
+      remotePulse &&
+      globalStore.__lbfHospitalSnapshot &&
+      globalStore.__lbfPulse &&
+      globalStore.__lbfPulse.v === remotePulse.v
+    ) {
+      return globalStore.__lbfHospitalSnapshot;
+    }
+
+    const r2Loaded = await loadSnapshotFromR2Vault(buildInitialSnapshot);
+    if (r2Loaded) {
+      globalStore.__lbfHospitalSnapshot = r2Loaded.snapshot;
+      globalStore.__lbfPulse = r2Loaded.pulse;
+      return r2Loaded.snapshot;
+    }
+  }
+
   if (!globalStore.__lbfHospitalSnapshot) {
     globalStore.__lbfHospitalSnapshot = buildInitialSnapshot();
   }
@@ -1595,10 +1621,15 @@ export async function saveHospitalSnapshot(
       await tursoBatch(stmts);
     }
     await bumpSyncVersion(domain);
+  } else if (isR2Configured()) {
+    const nextR2Pulse = await saveSnapshotToR2Vault(snapshot, domain);
+    if (nextR2Pulse) {
+      globalStore.__lbfPulse = nextR2Pulse;
+    }
   }
 
   // Optional zero-CPU Pusher fan-out (no-op unless PUSHER_* vars are configured)
-  await triggerClinicRealtime(domain, pulse.v);
+  await triggerClinicRealtime(domain, getMemPulse().v);
 }
 
 export async function getSyncPulse(): Promise<SyncPulseState> {
@@ -1621,6 +1652,11 @@ export async function getSyncPulse(): Promise<SyncPulseState> {
         lastBackupKey: r.last_backup_key ? String(r.last_backup_key) : undefined,
       };
     }
+  } else if (isR2Configured()) {
+    const r2Pulse = await readR2SyncPulse();
+    if (r2Pulse) {
+      return r2Pulse;
+    }
   }
   return getMemPulse();
 }
@@ -1640,6 +1676,15 @@ export async function recordBackupMetadata(backupKey: string): Promise<void> {
         args: [now, now, backupKey],
       },
     ]);
+  } else if (isR2Configured()) {
+    const cur = (await readR2SyncPulse()) || mem;
+    const updated: SyncPulseState = {
+      ...cur,
+      lastBackupAt: now,
+      lastBackupKey: backupKey,
+    };
+    globalStore.__lbfPulse = updated;
+    await writeR2SyncPulse(updated);
   }
 }
 
@@ -1682,8 +1727,16 @@ export async function getHospitalHealthMetrics(): Promise<HospitalHealthMetrics>
     }
   }
 
+  const tursoLive = isTursoConfigured();
+  const persistenceEngine: HospitalHealthMetrics["persistenceEngine"] = tursoLive
+    ? "turso"
+    : r2Connected
+    ? "r2_vault"
+    : "memory";
+
   return {
-    tursoConnected: isTursoConfigured(),
+    persistenceEngine,
+    tursoConnected: tursoLive,
     r2Connected,
     pusherEnabled: isPusherConfigured(),
     totalRows,

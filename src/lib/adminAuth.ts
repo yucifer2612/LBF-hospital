@@ -6,6 +6,8 @@ import {
   type StaffAccount,
 } from "./adminTypes";
 import { ensureRelationalSchema, tursoBatch, tursoQuery } from "./tursoDb";
+import { isR2Configured } from "./r2Storage";
+import { readR2PasswordMap, writeR2PasswordMap } from "./r2VaultStore";
 
 export const ADMIN_SESSION_COOKIE = "lbf_admin_session";
 const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
@@ -214,13 +216,20 @@ export async function authenticateStaffCredentialsAsync(
     }
   }
 
-  // Fallback to seeded in-memory accounts (with scrypt verification!)
+  // Fallback to seeded / Cloudflare R2 Vault accounts (with scrypt verification!)
   const staff = INITIAL_STAFF_ACCOUNTS.find(
     (s) => s.email.toLowerCase() === normalized && s.active
   );
   if (!staff) return { staff: null };
 
-  const customHash = memStaffPasswords.get(staff.id);
+  let customHash = memStaffPasswords.get(staff.id);
+  if (!customHash && isR2Configured()) {
+    const r2Map = await readR2PasswordMap();
+    if (r2Map[staff.id]) {
+      customHash = r2Map[staff.id];
+      memStaffPasswords.set(staff.id, customHash);
+    }
+  }
   const ok = customHash
     ? verifyPasswordScrypt(pwd, customHash)
     : pwd === getDefaultAccessPassword();
@@ -242,6 +251,10 @@ export async function updateStaffPassword(
         args: [hash, new Date().toISOString(), staffId],
       },
     ]);
+  } else if (isR2Configured()) {
+    const r2Map = await readR2PasswordMap();
+    r2Map[staffId] = hash;
+    await writeR2PasswordMap(r2Map);
   }
   return true;
 }

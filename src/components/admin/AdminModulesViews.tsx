@@ -2080,6 +2080,8 @@ export function SecurityModule({
   const r2Mb = ((health?.r2BytesUsed || 0) / (1024 * 1024)).toFixed(2);
   const isTursoLive = health ? health.tursoConnected : tursoConnected;
   const isR2Live = health ? health.r2Connected : Boolean(r2Connected);
+  const dbEngine = health?.persistenceEngine || (isTursoLive ? "turso" : isR2Live ? "r2_vault" : "memory");
+  const isDbPersistent = dbEngine === "turso" || dbEngine === "r2_vault";
 
   return (
     <div className="space-y-5 w-full min-w-0">
@@ -2129,7 +2131,7 @@ export function SecurityModule({
       {tab === "infra" && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Turso SQL Free-Tier Guardrail */}
+            {/* Persistent Cloud Database Guardrail */}
             <div className="rounded-2xl bg-white border border-taupe/18 p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -2138,35 +2140,54 @@ export function SecurityModule({
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-anthracite">
-                      Turso Cloud SQL
+                      {dbEngine === "turso"
+                        ? "Turso Cloud SQL"
+                        : dbEngine === "r2_vault"
+                        ? isAr
+                          ? "قاعدة البيانات المشفّرة R2 (AES-256)"
+                          : "Base Cloud Chiffrée R2 (AES-256)"
+                        : isAr
+                        ? "قاعدة البيانات"
+                        : "Base de Données"}
                     </p>
                     <p className="text-[11px] text-ink-muted">
-                      {isAr ? "9 جداول مفهرسة • بلا توقف للخمول" : "SQL relationnel • Sans pause d'inactivité"}
+                      {isAr
+                        ? "تخزين دائم مشفّر • بلا توقف للخمول"
+                        : "Persistance chiffrée • Sans pause d'inactivité"}
                     </p>
                   </div>
                 </div>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${
-                    isTursoLive
+                    isDbPersistent
                       ? "bg-mineral-tint text-mineral"
                       : "bg-wood/15 text-wood-dark"
                   }`}
                 >
-                  {isTursoLive ? "Connecté ✓" : isAr ? "بانتظار الربط" : "En attente"}
+                  {isDbPersistent
+                    ? "Connecté ✓"
+                    : isAr
+                    ? "بانتظار الربط"
+                    : "En attente"}
                 </span>
               </div>
               <div className="flex items-baseline justify-between text-xs pt-1">
                 <span className="text-ink-muted">
-                  {health?.totalRows || 0} {isAr ? "سجلات" : "lignes"}
+                  {health?.totalRows || 0} {isAr ? "سجلات" : "enregistrements"}
                 </span>
                 <span className="font-mono font-semibold text-anthracite">
-                  {dbMb} MB / 5 120 MB
+                  {dbMb} MB / {dbEngine === "turso" ? "5 120" : "10 240"} MB
                 </span>
               </div>
               <div className="h-1.5 rounded-full bg-ivory overflow-hidden">
                 <div
                   className="h-full rounded-full bg-mineral"
-                  style={{ width: `${Math.max(2, (Number(dbMb) / 5120) * 100)}%` }}
+                  style={{
+                    width: `${Math.max(
+                      2,
+                      (Number(dbMb) / (dbEngine === "turso" ? 5120 : 10240)) * 100
+                    )}%`,
+                  }}
                 />
               </div>
             </div>

@@ -620,6 +620,7 @@ export interface SyncPulseState {
 }
 
 export interface HospitalHealthMetrics {
+  persistenceEngine: "turso" | "r2_vault" | "memory";
   tursoConnected: boolean;
   r2Connected: boolean;
   pusherEnabled: boolean;

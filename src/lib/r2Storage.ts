@@ -238,9 +238,10 @@ async function signedR2Fetch(params: {
   });
 }
 
-export async function uploadEncryptedBackupToR2(
+export async function putR2Object(
   key: string,
-  payload: Buffer
+  payload: Buffer,
+  contentType = "application/octet-stream"
 ): Promise<boolean> {
   const cfg = getR2Config();
   if (!cfg) return false;
@@ -248,9 +249,28 @@ export async function uploadEncryptedBackupToR2(
     method: "PUT",
     path: encodeObjectPath(cfg.bucket, key),
     body: payload,
-    contentType: "application/octet-stream",
+    contentType,
   });
   return Boolean(res && res.ok);
+}
+
+export async function getR2Object(key: string): Promise<Buffer | null> {
+  const cfg = getR2Config();
+  if (!cfg) return null;
+  const res = await signedR2Fetch({
+    method: "GET",
+    path: encodeObjectPath(cfg.bucket, key),
+  });
+  if (!res || !res.ok) return null;
+  const ab = await res.arrayBuffer();
+  return Buffer.from(ab);
+}
+
+export async function uploadEncryptedBackupToR2(
+  key: string,
+  payload: Buffer
+): Promise<boolean> {
+  return putR2Object(key, payload, "application/octet-stream");
 }
 
 export async function listR2Objects(
