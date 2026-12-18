@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { buildLbfSystemPrompt } from "@/lib/hospitalKnowledge";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 15;
+
 /**
  * Generates a short-lived single-use ephemeral token for Gemini 4 Live API
  * so GEMINI_API_KEY never leaves the server.

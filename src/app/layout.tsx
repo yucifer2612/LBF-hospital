@@ -8,6 +8,7 @@ import {
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { MEDICAL_FAQS } from "@/data/conciergeData";
+import { getSiteUrl } from "@/lib/siteUrl";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -38,8 +39,7 @@ const ibmArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 });
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://lebeaufraisier.dz";
+const SITE_URL = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
