@@ -171,6 +171,7 @@ export default function HomePage() {
       <FloatingConcierge
         onOpenBooking={() => openBooking()}
         onOpenAi={openAiConcierge}
+        hidden={aiOpen || bookingOpen || portalModalOpen || searchOpen}
       />
 
       <AiConciergeWidget

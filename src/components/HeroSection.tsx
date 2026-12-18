@@ -116,21 +116,21 @@ export function HeroSection({
           aria-hidden="true"
           className="w-full h-full object-cover object-center"
         />
-        {/* Calibrated architectural scrim: deep on reading side, luminous across the lobby/facade */}
+        {/* Calibrated architectural scrim: deeper calm veil on mobile so glowing facade text stays serene behind editorial copy */}
         <div
           className={`absolute inset-0 ${
             isRtl
-              ? "bg-gradient-to-l from-[#13171D]/92 via-anthracite/66 to-anthracite/24"
-              : "bg-gradient-to-r from-[#13171D]/92 via-anthracite/66 to-anthracite/24"
+              ? "bg-gradient-to-l from-[#11151B]/95 via-[#151920]/76 to-[#151920]/42 sm:from-[#13171D]/92 sm:via-anthracite/66 sm:to-anthracite/24"
+              : "bg-gradient-to-r from-[#11151B]/95 via-[#151920]/76 to-[#151920]/42 sm:from-[#13171D]/92 sm:via-anthracite/66 sm:to-anthracite/24"
           }`}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#13171D]/92 via-transparent to-[#13171D]/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#11151B]/94 via-[#11151B]/18 to-[#11151B]/34" />
       </motion.div>
 
       {/* Main Uncluttered Editorial Stage (calibrated mobile top clearance + scroll drift) */}
       <motion.div
         style={reduced ? undefined : { y: contentY, opacity: contentOpacity }}
-        className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-28 pb-9 sm:pt-36 sm:pb-14 lg:pt-44 lg:pb-16 flex-1 flex flex-col justify-end"
+        className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-24 pb-7 sm:pt-36 sm:pb-14 lg:pt-44 lg:pb-16 flex-1 flex flex-col justify-end"
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-7 sm:gap-10 w-full">
           <motion.div

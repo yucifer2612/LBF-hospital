@@ -1,108 +1,139 @@
 "use client";
 
-import React from "react";
-import {
-  Phone,
-  Calendar,
-  Sparkles,
-  AudioLines,
-} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Calendar, Sparkles, AudioLines } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { HOSPITAL_INFO } from "@/data/hospitalData";
+import { APPLE_EASE } from "./MotionPrimitives";
 
 interface FloatingConciergeProps {
   onOpenBooking: () => void;
   onOpenAi: (tab: "chat" | "voice") => void;
+  hidden?: boolean;
 }
 
 export function FloatingConcierge({
   onOpenBooking,
   onOpenAi,
+  hidden = false,
 }: FloatingConciergeProps) {
   const { lang } = useLanguage();
+  const [pastHero, setPastHero] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setPastHero(window.scrollY > 340);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <>
-      {/* Desktop: Whisper-Quiet Minimalist AI & Voice Capsule (Zero screen clutter) */}
-      <div
-        className="no-print hidden md:flex fixed bottom-6 end-6 z-30 items-center gap-1.5 p-1.5 rounded-full bg-anthracite/92 backdrop-blur-xl border border-white/14 shadow-[0_14px_40px_rgba(0,0,0,0.26)]"
-        aria-label={
-          lang === "ar" ? "المساعد الذكي والصوتي" : "Concierge IA & Vocal"
-        }
-      >
-        <button
-          type="button"
-          onClick={() => onOpenAi("chat")}
-          className="inline-flex items-center gap-2 ps-3.5 pe-3 py-2 rounded-full hover:bg-white/10 text-ivory text-xs font-medium transition-colors cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-          <span>{lang === "ar" ? "مساعد LBF" : "LBF Care"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenAi("voice")}
-          className="w-9 h-9 rounded-full bg-wood hover:bg-wood-dark text-white flex items-center justify-center transition-colors cursor-pointer"
-          aria-label={
-            lang === "ar"
-              ? "مساعد LBF الصوتي المباشر"
-              : "LBF Care • Assistant Vocal Direct"
-          }
-          title={
-            lang === "ar"
-              ? "مساعد LBF الصوتي المباشر"
-              : "LBF Care • Assistant Vocal Direct"
-          }
-        >
-          <AudioLines className="w-4 h-4" strokeWidth={1.5} />
-        </button>
-      </div>
-
-      {/* Mobile: Thumb-Friendly Sticky Concierge Bottom Bar */}
-      <div
-        className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-anthracite/96 backdrop-blur-xl border-t border-white/14 px-3 py-2 shadow-[0_-6px_24px_rgba(0,0,0,0.24)]"
-        aria-label={lang === "ar" ? "شريط الوصول السريع" : "Barre rapide mobile"}
-      >
-        <div className="grid grid-cols-4 gap-1.5 max-w-md mx-auto">
-          <a
-            href={HOSPITAL_INFO.phoneMobileHref}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-white/6 text-ivory text-[10.5px] font-medium"
+      {/* Desktop: Whisper-Quiet Minimalist AI & Voice Capsule */}
+      <AnimatePresence>
+        {!hidden && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.24, ease: APPLE_EASE }}
+            className="no-print hidden md:flex fixed bottom-6 end-6 z-30 items-center gap-1.5 p-1.5 rounded-full bg-anthracite/92 backdrop-blur-xl border border-white/14 shadow-[0_14px_40px_rgba(0,0,0,0.26)]"
+            aria-label={
+              lang === "ar" ? "المساعد الذكي والصوتي" : "Concierge IA & Vocal"
+            }
           >
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emergency" />
-              <Phone className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-            </span>
-            <span>{lang === "ar" ? "استعجالات" : "Urgences"}</span>
-          </a>
+            <button
+              type="button"
+              onClick={() => onOpenAi("chat")}
+              className="inline-flex items-center gap-2 ps-3.5 pe-3 py-2 rounded-full hover:bg-white/10 text-ivory text-xs font-medium transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
+              <span>{lang === "ar" ? "مساعد LBF" : "LBF Care"}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenAi("chat")}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-white/6 text-ivory text-[10.5px] font-medium cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-            <span>{lang === "ar" ? "المساعد" : "LBF Care"}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenAi("voice")}
+              className="w-9 h-9 rounded-full bg-wood hover:bg-wood-dark text-white flex items-center justify-center transition-colors cursor-pointer"
+              aria-label={
+                lang === "ar"
+                  ? "مساعد LBF الصوتي المباشر"
+                  : "LBF Care • Assistant Vocal Direct"
+              }
+              title={
+                lang === "ar"
+                  ? "مساعد LBF الصوتي المباشر"
+                  : "LBF Care • Assistant Vocal Direct"
+              }
+            >
+              <AudioLines className="w-4 h-4" strokeWidth={1.5} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-          <button
-            type="button"
-            onClick={() => onOpenAi("voice")}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-wood/20 border border-wood/40 text-champagne text-[10.5px] font-medium cursor-pointer"
+      {/* Mobile: Apple-Style Floating Glass Pill (Hidden on Hero, glides in smoothly on scroll) */}
+      <AnimatePresence>
+        {pastHero && !hidden && (
+          <motion.div
+            initial={{ opacity: 0, y: 26, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 22, scale: 0.94 }}
+            transition={{ duration: 0.3, ease: APPLE_EASE }}
+            style={{
+              bottom: "max(14px, calc(env(safe-area-inset-bottom) + 10px))",
+            }}
+            className="no-print md:hidden fixed inset-x-0 z-30 flex justify-center px-4 pointer-events-none"
+            aria-label={
+              lang === "ar" ? "شريط الوصول السريع" : "Barre rapide mobile"
+            }
           >
-            <AudioLines className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-            <span>{lang === "ar" ? "صوتي" : "Vocal"}</span>
-          </button>
+            <div className="pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-full bg-[#161A21]/92 backdrop-blur-2xl border border-champagne/22 shadow-[0_14px_38px_rgba(10,13,18,0.44)]">
+              {/* LBF Care Chat */}
+              <button
+                type="button"
+                onClick={() => onOpenAi("chat")}
+                className="inline-flex items-center gap-1.5 ps-3.5 pe-3 py-2 rounded-full text-ivory hover:bg-white/10 active:scale-[0.98] text-xs font-medium transition-all cursor-pointer"
+              >
+                <Sparkles
+                  className="w-3.5 h-3.5 text-champagne"
+                  strokeWidth={1.5}
+                />
+                <span>{lang === "ar" ? "مساعد LBF" : "LBF Care"}</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={onOpenBooking}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-wood text-white text-[10.5px] font-semibold cursor-pointer"
-          >
-            <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>{lang === "ar" ? "موعد" : "RDV"}</span>
-          </button>
-        </div>
-      </div>
+              {/* Direct Voice Pill Button (Mineral Petrol Teal accent) */}
+              <button
+                type="button"
+                onClick={() => onOpenAi("voice")}
+                className="w-9 h-9 rounded-full bg-mineral/90 hover:bg-mineral active:scale-[0.96] border border-[#7AB3B8]/40 text-ivory flex items-center justify-center transition-all cursor-pointer"
+                aria-label={
+                  lang === "ar" ? "المساعد الصوتي المباشر" : "Vocal Direct"
+                }
+              >
+                <AudioLines className="w-4 h-4" strokeWidth={1.6} />
+              </button>
+
+              <span
+                aria-hidden="true"
+                className="w-[1px] h-4 bg-white/15 mx-0.5"
+              />
+
+              {/* Single Clear Primary CTA: RDV */}
+              <button
+                type="button"
+                onClick={onOpenBooking}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-wood hover:bg-wood-dark active:scale-[0.98] text-white text-xs font-semibold shadow-[0_2px_12px_rgba(156,126,99,0.34)] transition-all cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5" strokeWidth={1.6} />
+                <span>{lang === "ar" ? "حجز موعد" : "RDV"}</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
