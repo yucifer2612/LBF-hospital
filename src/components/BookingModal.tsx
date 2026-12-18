@@ -368,8 +368,39 @@ export function BookingModal({
       return;
     }
     setValidationError(null);
-    setBookingRef(generateReference());
+    const ref = generateReference();
+    setBookingRef(ref);
     setStep(4);
+
+    // Sync live booking into Admin Command Center (/admin)
+    void fetch("/api/appointments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reference: ref,
+        specialtyId: selectedSpecialty,
+        doctorId: selectedDoctor?.id,
+        doctorName: selectedDoctor?.name.fr,
+        preferredDay: readableDate,
+        timeSlot: period,
+        specificTime: specificSlot,
+        patientName: fullName.trim(),
+        patientPhone: phone.trim(),
+        notes: notes.trim() || undefined,
+        isUrgent: urgent,
+        source: "website_modal",
+      }),
+    }).catch(() => {});
+
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        const ch = new BroadcastChannel("lbf-hospital-sync");
+        ch.postMessage({ type: "new_public_booking", reference: ref });
+        ch.close();
+      }
+    } catch {
+      // Ignore BroadcastChannel errors
+    }
   };
 
   const summaryText = useMemo(() => {

@@ -1,0 +1,395 @@
+import { NextResponse } from "next/server";
+import { SPECIALTIES, type SpecialtyId } from "@/data/hospitalData";
+import { getServerAdminSession } from "@/lib/adminAuth";
+import {
+  appendAudit,
+  isTursoCloudConnected,
+  loadHospitalSnapshot,
+  saveHospitalSnapshot,
+  scopeSnapshotForRole,
+  updatePmaStageInSnapshot,
+  updateRoomStatusInSnapshot,
+} from "@/lib/adminStore";
+import {
+  ROLE_DEFINITIONS,
+  type AppointmentStatus,
+  type DiagnosticStatus,
+  type PmaStage,
+  type RoomStatus,
+} from "@/lib/adminTypes";
+import {
+  normalizeDayKey,
+  normalizeSpecialtyId,
+  resolveDoctorMatch,
+} from "@/lib/conciergeActions";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const session = await getServerAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const snap = await loadHospitalSnapshot();
+  const scoped = scopeSnapshotForRole(
+    snap,
+    session.role,
+    session.doctorProfileId,
+    session.specialtyId
+  );
+
+  return NextResponse.json({
+    ok: true,
+    session,
+    tursoConnected: isTursoCloudConnected(),
+    snapshot: scoped,
+  });
+}
+
+export async function POST(request: Request) {
+  const session = await getServerAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const perms = ROLE_DEFINITIONS[session.role];
+
+  try {
+    const body = (await request.json()) as {
+      action: string;
+      payload?: Record<string, unknown>;
+    };
+    const payload = body.payload || {};
+    const snap = await loadHospitalSnapshot();
+
+    switch (body.action) {
+      case "create_appointment": {
+        if (!perms.canManageAppointments) {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const specId: SpecialtyId =
+          normalizeSpecialtyId(String(payload.specialtyId || "")) ||
+          "gynecologie";
+        const spec = SPECIALTIES[specId];
+        const doc = resolveDoctorMatch(
+          typeof payload.doctorName === "string"
+            ? payload.doctorName
+            : undefined,
+          specId
+        );
+        const ref = `RDV-LBF-${Math.floor(1000 + Math.random() * 9000)}`;
+        const created = {
+          id: `apt-${Date.now()}`,
+          reference: ref,
+          specialtyId: specId,
+          specialtyFr: spec.name.fr,
+          specialtyAr: spec.name.ar,
+          doctorId: doc?.id,
+          doctorName: doc?.name || (typeof payload.doctorName === "string" ? payload.doctorName : undefined),
+          preferredDay: String(payload.preferredDay || "Aujourd'hui"),
+          dayKey: normalizeDayKey(String(payload.preferredDay || "")),
+          timeSlot:
+            payload.timeSlot === "afternoon"
+              ? ("afternoon" as const)
+              : ("morning" as const),
+          specificTime:
+            typeof payload.specificTime === "string"
+              ? payload.specificTime
+              : undefined,
+          patientName: String(payload.patientName || "Patient LBF").trim(),
+          patientPhone: String(payload.patientPhone || "").trim(),
+          notes: typeof payload.notes === "string" ? payload.notes.trim() : undefined,
+          isUrgent: Boolean(payload.isUrgent),
+          status: (payload.status as AppointmentStatus) || "confirmed",
+          source: "reception_desk" as const,
+          createdAt: new Date().toISOString(),
+        };
+        snap.appointments = [created, ...snap.appointments].slice(0, 100);
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Création rendez-vous (${spec.name.fr})`,
+          actionAr: `تسجيل موعد جديد (${spec.name.ar})`,
+          target: ref,
+          severity: created.isUrgent ? "critical" : "info",
+        });
+        break;
+      }
+
+      case "update_appointment": {
+        if (!perms.canManageAppointments) {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const idOrRef = String(payload.id || payload.reference || "").trim();
+        const target = snap.appointments.find(
+          (a) =>
+            a.id === idOrRef ||
+            a.reference.toLowerCase() === idOrRef.toLowerCase() ||
+            (typeof payload.patientQuery === "string" &&
+              a.patientName
+                .toLowerCase()
+                .includes(payload.patientQuery.toLowerCase()))
+        );
+        if (!target) {
+          return NextResponse.json({ error: "not_found" }, { status: 404 });
+        }
+        if (typeof payload.status === "string") {
+          target.status = payload.status as AppointmentStatus;
+        }
+        if (typeof payload.clinicalNote === "string") {
+          target.clinicalNote = payload.clinicalNote.trim();
+        }
+        if (typeof payload.specificTime === "string") {
+          target.specificTime = payload.specificTime.trim();
+        }
+        if (typeof payload.isUrgent === "boolean") {
+          target.isUrgent = payload.isUrgent;
+        }
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Mise à jour dossier RDV → ${target.status}`,
+          actionAr: `تحديث حالة الموعد ← ${target.status}`,
+          target: target.reference,
+          severity: "info",
+        });
+        break;
+      }
+
+      case "update_room": {
+        if (!perms.canManageBeds) {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const updated = updateRoomStatusInSnapshot(
+          snap,
+          String(payload.roomNumber || payload.id || ""),
+          String(payload.status || "available") as RoomStatus,
+          typeof payload.patientInitials === "string"
+            ? payload.patientInitials
+            : undefined
+        );
+        if (!updated) {
+          return NextResponse.json({ error: "room_not_found" }, { status: 404 });
+        }
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Changement statut Chambre ${updated.number} → ${updated.status}`,
+          actionAr: `تحديث حالة الغرفة ${updated.number} ← ${updated.status}`,
+          target: `Chambre ${updated.number}`,
+          severity: "info",
+        });
+        break;
+      }
+
+      case "update_pma_stage": {
+        if (!perms.canViewPmaConfidential) {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const updated = updatePmaStageInSnapshot(
+          snap,
+          String(payload.code || payload.id || ""),
+          String(payload.stage || "bilan_initial") as PmaStage
+        );
+        if (!updated) {
+          return NextResponse.json({ error: "pma_not_found" }, { status: 404 });
+        }
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Avancement dossier PMA confidentiel → ${updated.stage}`,
+          actionAr: `تحديث مرحلة ملف PMA السري ← ${updated.stage}`,
+          target: updated.code,
+          severity: "sensitive",
+        });
+        break;
+      }
+
+      case "publish_report": {
+        if (!perms.canPublishReports && session.role !== "superadmin") {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const codeOrId = String(payload.accessCode || payload.id || "").trim();
+        const rep = snap.diagnosticReports.find(
+          (r) =>
+            r.id === codeOrId ||
+            r.accessCode.toLowerCase() === codeOrId.toLowerCase()
+        );
+        if (!rep) {
+          return NextResponse.json(
+            { error: "report_not_found" },
+            { status: 404 }
+          );
+        }
+        rep.status = (payload.status as DiagnosticStatus) || "published";
+        if (rep.status === "published") {
+          rep.validatedBy = `${session.nameFr} • Validé`;
+        }
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Publication rapport vers Espace Patient (${rep.status})`,
+          actionAr: `نشر تقرير تشخيصي نحو فضاء المريض (${rep.status})`,
+          target: rep.accessCode,
+          severity: "sensitive",
+        });
+        break;
+      }
+
+      case "create_report": {
+        if (!perms.canPublishReports && session.role !== "superadmin") {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const code =
+          String(payload.accessCode || "").trim().toUpperCase() ||
+          `LBF-2026-${Math.floor(910 + Math.random() * 85)}`;
+        const category =
+          payload.category === "radiology" ? "radiology" : "lab";
+        const newRep = {
+          id: `rep-${Date.now()}`,
+          accessCode: code,
+          birthDate: String(payload.birthDate || "1990-01-01"),
+          patientName: String(payload.patientName || "Patient LBF").trim(),
+          category: category as "lab" | "radiology",
+          examTitleFr: String(
+            payload.examTitleFr ||
+              (category === "radiology"
+                ? "Scanner Siemens SOMATOM go."
+                : "Bilan Biologique Complet")
+          ),
+          examTitleAr: String(
+            payload.examTitleAr ||
+              (category === "radiology"
+                ? "فحص السكانير Siemens SOMATOM go."
+                : "تحليل بيولوجي شامل")
+          ),
+          equipment:
+            category === "radiology"
+              ? "Siemens Healthineers SOMATOM go. (Niveau -1)"
+              : "Laboratoire Biologie Clinique LBF (Niveau -1)",
+          validatedBy: `${session.nameFr} • Validé`,
+          summaryFr: String(
+            payload.summaryFr ||
+              "Résultats conformes aux valeurs de référence. Compte-rendu disponible en PDF."
+          ),
+          summaryAr: String(
+            payload.summaryAr ||
+              "النتائج ضمن القيم المرجعية الطبيعية. التقرير الكامل متاح للتحميل."
+          ),
+          status: "published" as const,
+          createdAt: new Date().toISOString(),
+        };
+        snap.diagnosticReports = [newRep, ...snap.diagnosticReports];
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Nouveau rapport publié sur l'Espace Patient`,
+          actionAr: `نشر تقرير جديد على فضاء المريض`,
+          target: code,
+          severity: "sensitive",
+        });
+        break;
+      }
+
+      case "update_pharmacy": {
+        if (!perms.canPublishReports && session.role !== "superadmin") {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const item = snap.pharmacyStock.find(
+          (p) => p.id === String(payload.id || "")
+        );
+        if (!item) {
+          return NextResponse.json({ error: "not_found" }, { status: 404 });
+        }
+        const delta = Number(payload.delta || 0);
+        item.quantity = Math.max(0, item.quantity + delta);
+        item.status =
+          item.quantity <= item.minThreshold * 0.6
+            ? "critical"
+            : item.quantity <= item.minThreshold
+            ? "low"
+            : "optimal";
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Ajustement stock pharmacie (${item.quantity} ${item.unit})`,
+          actionAr: `تحديث مخزون الصيدلية (${item.quantity} ${item.unit})`,
+          target: item.nameFr,
+          severity: item.status === "critical" ? "critical" : "info",
+        });
+        break;
+      }
+
+      case "update_cms": {
+        if (!perms.canEditCms) {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        snap.cmsSettings = {
+          ...snap.cmsSettings,
+          ...(typeof payload.announcementEnabled === "boolean"
+            ? { announcementEnabled: payload.announcementEnabled }
+            : {}),
+          ...(typeof payload.announcementFr === "string"
+            ? { announcementFr: payload.announcementFr }
+            : {}),
+          ...(typeof payload.announcementAr === "string"
+            ? { announcementAr: payload.announcementAr }
+            : {}),
+          ...(typeof payload.hematologyNoteFr === "string"
+            ? { hematologyNoteFr: payload.hematologyNoteFr }
+            : {}),
+          ...(typeof payload.hematologyNoteAr === "string"
+            ? { hematologyNoteAr: payload.hematologyNoteAr }
+            : {}),
+        };
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: "Mise à jour des paramètres publics du site LBF",
+          actionAr: "تحديث إعدادات وإعلانات الموقع العام LBF",
+          target: "CMS Site Public",
+          severity: "sensitive",
+        });
+        break;
+      }
+
+      case "toggle_staff_active": {
+        if (!perms.canManageUsers) {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const member = snap.staffAccounts.find(
+          (u) => u.id === String(payload.id || "")
+        );
+        if (!member || member.role === "superadmin") {
+          return NextResponse.json({ error: "invalid_target" }, { status: 400 });
+        }
+        member.active = !member.active;
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `${member.active ? "Activation" : "Suspension"} du compte staff`,
+          actionAr: `${member.active ? "تفعيل" : "تعليق"} حساب مستخدم`,
+          target: member.email,
+          severity: "critical",
+        });
+        break;
+      }
+
+      default:
+        return NextResponse.json({ error: "unknown_action" }, { status: 400 });
+    }
+
+    await saveHospitalSnapshot(snap);
+    const scoped = scopeSnapshotForRole(
+      snap,
+      session.role,
+      session.doctorProfileId,
+      session.specialtyId
+    );
+    return NextResponse.json({ ok: true, snapshot: scoped });
+  } catch {
+    return NextResponse.json({ error: "server_error" }, { status: 500 });
+  }
+}

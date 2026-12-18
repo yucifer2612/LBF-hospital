@@ -461,7 +461,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
               </h3>
               <LanguageSwitcher tone="light" align="start" placement="top" />
 
-              <div className="pt-2">
+              <div className="pt-2 space-y-2.5">
                 <a
                   href={HOSPITAL_INFO.instagramUrl}
                   target="_blank"
@@ -471,6 +471,18 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
                   <Instagram className="w-4 h-4" strokeWidth={1.5} />
                   <span dir="ltr">{HOSPITAL_INFO.instagramHandle}</span>
                 </a>
+
+                <div>
+                  <a
+                    href="/admin"
+                    className="inline-flex items-center gap-1.5 text-[11px] text-champagne/80 hover:text-ivory border border-white/14 hover:border-champagne/35 px-3 py-1.5 rounded-full transition-colors"
+                  >
+                    <span>
+                      {lang === "ar" ? "بوابة الطاقم والإدارة" : "Espace Pro • Staff"}
+                    </span>
+                    <ExternalLink className="w-3 h-3" strokeWidth={1.5} />
+                  </a>
+                </div>
               </div>
             </div>
           </div>

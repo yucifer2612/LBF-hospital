@@ -1,0 +1,736 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  LayoutDashboard,
+  Calendar,
+  Clock,
+  BedDouble,
+  Microscope,
+  FlaskConical,
+  Globe,
+  ShieldCheck,
+  Sparkles,
+  AudioLines,
+  LogOut,
+  Menu,
+  X,
+  Search,
+  ExternalLink,
+  RefreshCw,
+  CheckCircle2,
+  Loader2,
+  Repeat,
+} from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
+import {
+  ROLE_DEFINITIONS,
+  type AdminModuleId,
+  type AdminRole,
+  type HospitalOperationalSnapshot,
+  type StaffAccount,
+} from "@/lib/adminTypes";
+import { LbfLogo, LbfMonogramSvg } from "@/components/LbfLogo";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { AdminLoginScreen } from "@/components/admin/AdminLoginScreen";
+import { AdminExecutiveAiDrawer } from "@/components/admin/AdminExecutiveAiDrawer";
+import {
+  AppointmentsModule,
+  BedsAndOrModule,
+  CmsModule,
+  DiagnosticModule,
+  OverviewModule,
+  PmaModule,
+  ScheduleModule,
+  SecurityModule,
+} from "@/components/admin/AdminModulesViews";
+
+const MODULE_META: Record<
+  AdminModuleId,
+  {
+    fr: string;
+    ar: string;
+    icon: React.ReactNode;
+  }
+> = {
+  overview: {
+    fr: "Vue Executive & 7 Étages",
+    ar: "النظرة التنفيذية والطوابق الـ 7",
+    icon: <LayoutDashboard className="w-4 h-4" strokeWidth={1.5} />,
+  },
+  appointments: {
+    fr: "Rendez-vous & LBF Care",
+    ar: "المواعيد وحجوزات LBF",
+    icon: <Calendar className="w-4 h-4" strokeWidth={1.5} />,
+  },
+  schedule: {
+    fr: "Planning & Équipe",
+    ar: "الجدول والطاقم الطبي",
+    icon: <Clock className="w-4 h-4" strokeWidth={1.5} />,
+  },
+  beds: {
+    fr: "Suites VIP & Blocs ALVO",
+    ar: "الأجنحة VIP والعمليات ALVO",
+    icon: <BedDouble className="w-4 h-4" strokeWidth={1.5} />,
+  },
+  pma: {
+    fr: "Centre PMA (Confidentiel)",
+    ar: "مركز PMA السري",
+    icon: <Microscope className="w-4 h-4" strokeWidth={1.5} />,
+  },
+  diagnostic: {
+    fr: "Diagnostic (-1) & Pharmacie",
+    ar: "المخبر والأشعة والصيدلية",
+    icon: <FlaskConical className="w-4 h-4" strokeWidth={1.5} />,
+  },
+  cms: {
+    fr: "Contenu Site & Avis",
+    ar: "محتوى الموقع والسمعة",
+    icon: <Globe className="w-4 h-4" strokeWidth={1.5} />,
+  },
+  security: {
+    fr: "Rôles & Audit Sécurité",
+    ar: "الصلاحيات وسجل الأمان",
+    icon: <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />,
+  },
+};
+
+export default function AdminDashboardPage() {
+  const { lang, isRtl } = useLanguage();
+  const [booting, setBooting] = useState(true);
+  const [demoLoginEnabled, setDemoLoginEnabled] = useState(true);
+  const [tursoConnected, setTursoConnected] = useState(false);
+  const [staff, setStaff] = useState<StaffAccount | null>(null);
+  const [snapshot, setSnapshot] = useState<HospitalOperationalSnapshot | null>(
+    null
+  );
+  const [activeModule, setActiveModule] = useState<AdminModuleId>("overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiTab, setAiTab] = useState<"chat" | "voice">("chat");
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((curr) => (curr === msg ? null : curr));
+    }, 3200);
+  }, []);
+
+  const loadState = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/state", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          snapshot?: HospitalOperationalSnapshot;
+          tursoConnected?: boolean;
+        };
+        if (data.snapshot) setSnapshot(data.snapshot);
+        if (typeof data.tursoConnected === "boolean") {
+          setTursoConnected(data.tursoConnected);
+        }
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Initial session check
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/auth", { cache: "no-store" });
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          staff?: StaffAccount;
+          demoLoginEnabled?: boolean;
+          tursoConnected?: boolean;
+        };
+        setDemoLoginEnabled(data.demoLoginEnabled !== false);
+        setTursoConnected(Boolean(data.tursoConnected));
+        if (data.authenticated && data.staff) {
+          setStaff(data.staff);
+          setActiveModule(ROLE_DEFINITIONS[data.staff.role].defaultModule);
+          await loadState();
+        }
+      } finally {
+        setBooting(false);
+      }
+    })();
+  }, [loadState]);
+
+  // Listen for live public bookings from `/` tabs in the same browser
+  useEffect(() => {
+    if (!staff || typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel("lbf-hospital-sync");
+    ch.onmessage = (ev) => {
+      if (ev.data?.type === "new_public_booking") {
+        void loadState();
+        showToast(
+          lang === "ar"
+            ? `وصل حجز جديد من الموقع: ${ev.data.reference || ""}`
+            : `Nouveau rendez-vous reçu du site : ${ev.data.reference || ""}`
+        );
+      }
+    };
+    return () => ch.close();
+  }, [staff, loadState, showToast, lang]);
+
+  // Global Cmd+K Command Palette shortcut
+  useEffect(() => {
+    if (!staff) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((p) => !p);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [staff]);
+
+  const handleAuthenticated = async (signedStaff: StaffAccount) => {
+    setStaff(signedStaff);
+    setActiveModule(ROLE_DEFINITIONS[signedStaff.role].defaultModule);
+    await loadState();
+  };
+
+  const handleQuickRoleSwitch = async (nextRole: AdminRole) => {
+    const res = await fetch("/api/admin/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "role_preview", role: nextRole }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { staff?: StaffAccount };
+      if (data.staff) {
+        setStaff(data.staff);
+        setActiveModule(ROLE_DEFINITIONS[data.staff.role].defaultModule);
+        await loadState();
+        showToast(
+          lang === "ar"
+            ? `تم التبديل إلى دور: ${ROLE_DEFINITIONS[nextRole].labelAr}`
+            : `Espace basculé : ${ROLE_DEFINITIONS[nextRole].labelFr}`
+        );
+      }
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/auth", { method: "DELETE" });
+    setStaff(null);
+    setSnapshot(null);
+  };
+
+  const handleMutate = useCallback(
+    async (
+      action: string,
+      payload: Record<string, unknown>,
+      toastMsg?: string
+    ) => {
+      const res = await fetch("/api/admin/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, payload }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          snapshot?: HospitalOperationalSnapshot;
+        };
+        if (data.snapshot) setSnapshot(data.snapshot);
+        if (toastMsg) showToast(toastMsg);
+      }
+    },
+    [showToast]
+  );
+
+  const allowedModules = useMemo(
+    () => (staff ? ROLE_DEFINITIONS[staff.role].modules : []),
+    [staff]
+  );
+
+  const navigateSafely = useCallback(
+    (mod: AdminModuleId) => {
+      if (allowedModules.includes(mod)) {
+        setActiveModule(mod);
+        setMobileMenuOpen(false);
+      }
+    },
+    [allowedModules]
+  );
+
+  if (booting) {
+    return (
+      <div className="min-h-screen bg-anthracite text-ivory flex flex-col items-center justify-center gap-4">
+        <LbfMonogramSvg className="w-10 h-10" color="#DDD0C3" />
+        <Loader2 className="w-5 h-5 text-wood animate-spin" />
+      </div>
+    );
+  }
+
+  if (!staff) {
+    return (
+      <AdminLoginScreen
+        demoLoginEnabled={demoLoginEnabled}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  const roleDef = ROLE_DEFINITIONS[staff.role];
+  const pendingCount =
+    snapshot?.appointments.filter((a) => a.status === "pending").length || 0;
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-anthracite text-ivory">
+      {/* Brand Top */}
+      <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between">
+        <LbfLogo tone="light" />
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(false)}
+          className="lg:hidden w-8 h-8 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Active Role Card */}
+      <div className="px-4 py-3.5 border-b border-white/10">
+        <div className="p-3 rounded-2xl bg-white/6 border border-white/10 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="px-2 py-0.5 rounded-full bg-wood/25 border border-wood/40 text-champagne text-[10px] font-semibold">
+              {lang === "ar" ? roleDef.shortAr : roleDef.shortFr}
+            </span>
+            <span className="w-2 h-2 rounded-full bg-[#7AB3B8]" />
+          </div>
+          <p className="text-xs font-semibold text-ivory truncate">
+            {lang === "ar" ? staff.nameAr : staff.nameFr}
+          </p>
+          <p className="text-[10.5px] text-ivory/65 truncate">
+            {lang === "ar" ? staff.floorAr : staff.floorFr}
+          </p>
+        </div>
+
+        {/* Instant Role Switcher (when demo preview is enabled) */}
+        {demoLoginEnabled && (
+          <div className="mt-2.5 space-y-1.5">
+            <p className="text-[10px] uppercase tracking-wider text-ivory/45 flex items-center gap-1 px-1">
+              <Repeat className="w-3 h-3" />
+              <span>
+                {lang === "ar" ? "تبديل الدور السريع" : "Changer de rôle"}
+              </span>
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {(Object.keys(ROLE_DEFINITIONS) as AdminRole[]).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => handleQuickRoleSwitch(r)}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-medium border transition-colors cursor-pointer ${
+                    staff.role === r
+                      ? "bg-wood text-white border-wood"
+                      : "bg-white/5 hover:bg-white/12 text-ivory/75 border-white/10"
+                  }`}
+                >
+                  {lang === "ar"
+                    ? ROLE_DEFINITIONS[r].shortAr
+                    : ROLE_DEFINITIONS[r].shortFr}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Role-Filtered Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        {allowedModules.map((mod) => {
+          const meta = MODULE_META[mod];
+          const active = activeModule === mod;
+          return (
+            <button
+              key={mod}
+              type="button"
+              onClick={() => navigateSafely(mod)}
+              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                active
+                  ? "bg-white/12 text-champagne border border-champagne/25"
+                  : "text-ivory/75 hover:bg-white/6 hover:text-ivory border border-transparent"
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className={active ? "text-wood" : "text-ivory/60"}>
+                  {meta.icon}
+                </span>
+                <span className="truncate">
+                  {lang === "ar" ? meta.ar : meta.fr}
+                </span>
+              </span>
+              {mod === "appointments" && pendingCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-wood text-white text-[10px] font-semibold">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Bottom Links */}
+      <div className="p-3.5 border-t border-white/10 space-y-1.5">
+        <Link
+          href="/"
+          className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-ivory/75 hover:bg-white/8 hover:text-ivory transition-colors"
+        >
+          <span>{lang === "ar" ? "الموقع العام للمرضى" : "Site Public Patients"}</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </Link>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-red-300/90 hover:bg-red-500/15 transition-colors cursor-pointer"
+        >
+          <span>{lang === "ar" ? "تسجيل الخروج" : "Déconnexion"}</span>
+          <LogOut className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-ivory text-anthracite flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:block w-72 shrink-0 sticky top-0 h-screen border-e border-taupe/20">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Sidebar Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 bg-anthracite/65 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ x: isRtl ? "100%" : "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: isRtl ? "100%" : "-100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl"
+            >
+              {sidebarContent}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Alabaster Glass Header */}
+        <header className="sticky top-0 z-30 bg-ivory/90 backdrop-blur-xl border-b border-taupe/20 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden w-9 h-9 rounded-full bg-white border border-taupe/25 flex items-center justify-center cursor-pointer"
+              aria-label="Menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="editorial-serif text-xl sm:text-2xl text-anthracite truncate">
+                {lang === "ar"
+                  ? MODULE_META[activeModule].ar
+                  : MODULE_META[activeModule].fr}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white hover:bg-ivory-warm border border-taupe/25 text-xs text-ink-muted cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>{lang === "ar" ? "بحث سريع" : "Recherche"}</span>
+              <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-ivory border border-taupe/20 font-mono">
+                ⌘K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void loadState()}
+              className="w-9 h-9 rounded-full bg-white hover:bg-ivory-warm border border-taupe/25 text-anthracite flex items-center justify-center cursor-pointer"
+              aria-label="Refresh"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+            </button>
+
+            <LanguageSwitcher tone="dark" />
+
+            {/* Executive AI Chat & Voice Triggers */}
+            <button
+              type="button"
+              onClick={() => {
+                setAiTab("chat");
+                setAiOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-anthracite hover:bg-anthracite-soft text-ivory text-xs font-medium cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-wood" />
+              <span className="hidden md:inline">
+                {lang === "ar" ? "المساعد الذكي" : "Executive AI"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAiTab("voice");
+                setAiOpen(true);
+              }}
+              className="w-9 h-9 rounded-full bg-mineral hover:bg-mineral-dark text-white flex items-center justify-center cursor-pointer shadow-sm"
+              aria-label={lang === "ar" ? "المساعد الصوتي" : "Co-Pilote Vocal"}
+              title={lang === "ar" ? "المساعد الصوتي" : "Co-Pilote Vocal"}
+            >
+              <AudioLines className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* Live Toast Notification */}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              className="fixed bottom-5 end-5 z-[70] flex items-center gap-2 px-4 py-2.5 rounded-full bg-anthracite text-ivory border border-champagne/30 shadow-xl text-xs font-medium"
+            >
+              <CheckCircle2 className="w-4 h-4 text-[#7AB3B8]" />
+              <span>{toast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Active Module Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {!snapshot ? (
+            <div className="py-20 flex justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-wood" />
+            </div>
+          ) : (
+            <>
+              {activeModule === "overview" && (
+                <OverviewModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+              {activeModule === "appointments" && (
+                <AppointmentsModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+              {activeModule === "schedule" && (
+                <ScheduleModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+              {activeModule === "beds" && (
+                <BedsAndOrModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+              {activeModule === "pma" && (
+                <PmaModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+              {activeModule === "diagnostic" && (
+                <DiagnosticModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+              {activeModule === "cms" && (
+                <CmsModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+              {activeModule === "security" && (
+                <SecurityModule
+                  snapshot={snapshot}
+                  staff={staff}
+                  tursoConnected={tursoConnected}
+                  onMutate={handleMutate}
+                  onNavigateModule={navigateSafely}
+                  onOpenAi={(t) => {
+                    setAiTab(t);
+                    setAiOpen(true);
+                  }}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Cmd+K Command Palette */}
+      <AnimatePresence>
+        {cmdOpen && (
+          <div className="fixed inset-0 z-[75] flex items-start justify-center pt-20 px-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setCmdOpen(false)}
+              className="fixed inset-0 bg-anthracite/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: -10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: -10 }}
+              className="relative z-10 w-full max-w-lg rounded-2xl bg-white border border-taupe/25 shadow-2xl overflow-hidden"
+            >
+              <div className="p-3.5 border-b border-taupe/20 flex items-center gap-2.5">
+                <Search className="w-4 h-4 text-taupe" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={cmdQuery}
+                  onChange={(e) => setCmdQuery(e.target.value)}
+                  placeholder={
+                    lang === "ar"
+                      ? "انتقل لأي قسم أو ابحث عن حجز..."
+                      : "Aller vers un module ou rechercher un RDV..."
+                  }
+                  className="flex-1 text-sm outline-none text-anthracite"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCmdOpen(false)}
+                  className="text-xs text-taupe-dark px-2 py-1 rounded bg-ivory cursor-pointer"
+                >
+                  ESC
+                </button>
+              </div>
+              <div className="p-2 max-h-72 overflow-y-auto space-y-1">
+                {allowedModules
+                  .filter((m) =>
+                    `${MODULE_META[m].fr} ${MODULE_META[m].ar}`
+                      .toLowerCase()
+                      .includes(cmdQuery.toLowerCase())
+                  )
+                  .map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        navigateSafely(m);
+                        setCmdOpen(false);
+                        setCmdQuery("");
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-ivory text-xs font-medium text-anthracite cursor-pointer text-start"
+                    >
+                      <span className="text-mineral">{MODULE_META[m].icon}</span>
+                      <span>
+                        {lang === "ar" ? MODULE_META[m].ar : MODULE_META[m].fr}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Role-Aware LBF Executive AI Drawer & Persistent Voice Pill */}
+      <AdminExecutiveAiDrawer
+        open={aiOpen}
+        initialTab={aiTab}
+        staff={staff}
+        onClose={() => setAiOpen(false)}
+        onExpand={(t) => {
+          setAiTab(t);
+          setAiOpen(true);
+        }}
+        onNavigateModule={navigateSafely}
+        onSnapshotUpdated={(nextSnap) => setSnapshot(nextSnap)}
+        onRefreshState={loadState}
+        onToast={showToast}
+      />
+    </div>
+  );
+}

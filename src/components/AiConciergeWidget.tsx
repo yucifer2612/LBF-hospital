@@ -312,16 +312,54 @@ export function AiConciergeWidget({
     setSavedBookings(loadSavedBookings());
   }, []);
 
-  const recordConfirmedBooking = useCallback((booking: ConfirmedAiBooking) => {
-    setSavedBookings((prev) => {
-      const next = [
-        booking,
-        ...prev.filter((b) => b.reference !== booking.reference),
-      ].slice(0, 10);
-      persistSavedBookings(next);
-      return next;
-    });
-  }, []);
+  const recordConfirmedBooking = useCallback(
+    (
+      booking: ConfirmedAiBooking,
+      source: "lbf_care_chat" | "lbf_care_voice" = "lbf_care_chat"
+    ) => {
+      setSavedBookings((prev) => {
+        const next = [
+          booking,
+          ...prev.filter((b) => b.reference !== booking.reference),
+        ].slice(0, 10);
+        persistSavedBookings(next);
+        return next;
+      });
+
+      // Push live booking straight into /admin Reception & Doctor queues
+      void fetch("/api/appointments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reference: booking.reference,
+          specialtyId: booking.specialtyId,
+          doctorId: booking.doctorId,
+          doctorName: booking.doctorName,
+          preferredDay: booking.preferredDay,
+          timeSlot: booking.timeSlot,
+          patientName: booking.patientName,
+          patientPhone: booking.patientPhone,
+          notes: booking.notes,
+          isUrgent: booking.isUrgent,
+          source,
+        }),
+      }).catch(() => {});
+
+      try {
+        if (typeof BroadcastChannel !== "undefined") {
+          const ch = new BroadcastChannel("lbf-hospital-sync");
+          ch.postMessage({
+            type: "new_public_booking",
+            reference: booking.reference,
+          });
+          ch.close();
+        }
+      } catch {
+        // Ignore
+      }
+    },
+    []
+  );
 
   const removeSavedBooking = useCallback((reference: string) => {
     setSavedBookings((prev) => {
@@ -659,7 +697,7 @@ export function AiConciergeWidget({
             notes: merged.notes,
             isUrgent: merged.urgent,
           });
-          recordConfirmedBooking(booking);
+          recordConfirmedBooking(booking, "lbf_care_voice");
           setVoiceBooking(booking);
           setVoiceActionLabel(
             lang === "ar"

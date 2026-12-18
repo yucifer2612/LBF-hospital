@@ -329,19 +329,65 @@ function PatientPortalInteractiveCard({
     setErrorMsg(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [publishedLiveReport, setPublishedLiveReport] = useState<{
+    accessCode: string;
+    patientName: string;
+    category: "lab" | "radiology";
+    examTitleFr: string;
+    examTitleAr: string;
+    equipment: string;
+    validatedBy: string;
+    summaryFr: string;
+    summaryAr: string;
+  } | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = patientCode.trim().toUpperCase();
     if (cleaned === DEMO_PATIENT_ACCESS.code && birthDate.trim().length >= 8) {
+      setPublishedLiveReport(null);
       setErrorMsg(null);
       setUnlocked(true);
-    } else {
-      setErrorMsg(
-        lang === "ar"
-          ? `رمز الملف غير متطابق. استخدم الرمز التجريبي ${DEMO_PATIENT_ACCESS.code} مع تاريخ ميلاد صالح.`
-          : `Identifiants non reconnus. Utilisez le code démo ${DEMO_PATIENT_ACCESS.code} avec une date de naissance.`
-      );
+      return;
     }
+
+    try {
+      const res = await fetch("/api/portal/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: cleaned, birthDate: birthDate.trim() }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          found?: boolean;
+          report?: {
+            accessCode: string;
+            patientName: string;
+            category: "lab" | "radiology";
+            examTitleFr: string;
+            examTitleAr: string;
+            equipment: string;
+            validatedBy: string;
+            summaryFr: string;
+            summaryAr: string;
+          };
+        };
+        if (data.found && data.report) {
+          setPublishedLiveReport(data.report);
+          setErrorMsg(null);
+          setUnlocked(true);
+          return;
+        }
+      }
+    } catch {
+      // Fall through to validation error
+    }
+
+    setErrorMsg(
+      lang === "ar"
+        ? `رمز الملف غير متطابق. استخدم الرمز التجريبي ${DEMO_PATIENT_ACCESS.code} أو رمز تقرير منشور من لوحة المستشفى.`
+        : `Identifiants non reconnus. Utilisez le code démo ${DEMO_PATIENT_ACCESS.code} ou un code rapport publié depuis le plateau.`
+    );
   };
 
   return (
@@ -452,28 +498,77 @@ function PatientPortalInteractiveCard({
                     {lang === "ar" ? "جلسة آمنة" : "Session sécurisée"}
                   </span>
                   <span className="text-xs font-medium text-taupe-dark" dir="ltr">
-                    {DEMO_PATIENT_ACCESS.code}
+                    {publishedLiveReport
+                      ? publishedLiveReport.accessCode
+                      : DEMO_PATIENT_ACCESS.code}
                   </span>
                 </div>
                 <h3 className="heading-sans text-lg font-semibold text-anthracite mt-1">
-                  {t(DEMO_PATIENT_ACCESS.patientName)}
+                  {publishedLiveReport
+                    ? publishedLiveReport.patientName
+                    : t(DEMO_PATIENT_ACCESS.patientName)}
                 </h3>
                 <p className="text-xs text-ink-muted">
-                  {lang === "ar" ? "الطبيب الموجّه :" : "Prescripteur :"}{" "}
-                  {t(DEMO_PATIENT_ACCESS.prescribingDoctor)} •{" "}
-                  {t(DEMO_PATIENT_ACCESS.dossierDate)}
+                  {publishedLiveReport ? (
+                    <span>
+                      {publishedLiveReport.validatedBy} •{" "}
+                      {publishedLiveReport.equipment}
+                    </span>
+                  ) : (
+                    <>
+                      {lang === "ar" ? "الطبيب الموجّه :" : "Prescripteur :"}{" "}
+                      {t(DEMO_PATIENT_ACCESS.prescribingDoctor)} •{" "}
+                      {t(DEMO_PATIENT_ACCESS.dossierDate)}
+                    </>
+                  )}
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => setUnlocked(false)}
+                onClick={() => {
+                  setUnlocked(false);
+                  setPublishedLiveReport(null);
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-taupe/25 hover:bg-stone text-xs font-medium text-anthracite transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} />
                 <span>{lang === "ar" ? "خروج" : "Fermer"}</span>
               </button>
             </div>
+
+            {publishedLiveReport && (
+              <div className="bg-white rounded-xl p-5 border border-mineral/30 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-mineral-tint text-mineral text-[11px] font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === "ar"
+                        ? "تقرير معتمد ومنشور من المخبر/الأشعة"
+                        : "Compte-rendu validé & publié en direct"}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-anthracite text-ivory text-xs font-medium cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>{lang === "ar" ? "طباعة PDF" : "Imprimer PDF"}</span>
+                  </button>
+                </div>
+                <h4 className="heading-sans text-base font-semibold text-anthracite">
+                  {lang === "ar"
+                    ? publishedLiveReport.examTitleAr
+                    : publishedLiveReport.examTitleFr}
+                </h4>
+                <p className="text-sm text-ink-muted leading-relaxed">
+                  {lang === "ar"
+                    ? publishedLiveReport.summaryAr
+                    : publishedLiveReport.summaryFr}
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4">
               {/* Lab Result Card */}
