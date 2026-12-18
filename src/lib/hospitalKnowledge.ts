@@ -4,11 +4,50 @@
  * and Gemini 4 Live Voice API, plus smart local fallback responses.
  */
 
-export function buildLbfSystemPrompt(lang: "fr" | "ar"): string {
+import type { ScheduleSlotOverride } from "./adminTypes";
+import { WEEKLY_SCHEDULE } from "@/data/hospitalData";
+
+export interface LiveCmsPromptContext {
+  announcementEnabled?: boolean;
+  announcementFr?: string;
+  announcementAr?: string;
+  scheduleOverrides?: Record<string, ScheduleSlotOverride>;
+}
+
+export function buildLbfSystemPrompt(
+  lang: "fr" | "ar",
+  liveCms?: LiveCmsPromptContext
+): string {
   const languageDirective =
     lang === "ar"
       ? "تحدّث بلغة المستخدم الأخيرة بدقة (العربية الفصحى الراقية أو الفرنسية أو الإنجليزية، وتفهم الدارجة الجزائرية بطلاقة). حافظ على نبرة هادئة، راقية، ومطمئنة تليق بمستشفى خاص فاخر."
       : "Répondez toujours dans la langue exacte du dernier message du patient (français, arabe, darja algérienne ou anglais). Ton calme, hôtelier et médicalement rigoureux.";
+
+  const dynamicLines: string[] = [];
+  if (liveCms?.announcementEnabled && (liveCms.announcementFr || liveCms.announcementAr)) {
+    dynamicLines.push(
+      `- ANNONCE OFFICIELLE EN COURS : FR="${liveCms.announcementFr || ""}" | AR="${liveCms.announcementAr || ""}"`
+    );
+  }
+  if (liveCms?.scheduleOverrides) {
+    for (const [slotId, ov] of Object.entries(liveCms.scheduleOverrides)) {
+      const base = WEEKLY_SCHEDULE.find((s) => s.id === slotId);
+      if (!base) continue;
+      if (ov.active === false) {
+        dynamicLines.push(
+          `- CRÉNEAU SUSPENDU TEMPORAIREMENT : ${base.serviceTitle.fr} (${base.day}) n'est exceptionnellement pas assuré pour le moment.`
+        );
+      } else if (ov.hoursFr || ov.hoursAr) {
+        dynamicLines.push(
+          `- HORAIRE MIS À JOUR (${base.day}) : ${base.serviceTitle.fr} → ${ov.hoursFr || base.hours.fr} (AR: ${ov.hoursAr || base.hours.ar})`
+        );
+      }
+    }
+  }
+  const liveUpdatesBlock =
+    dynamicLines.length > 0
+      ? `\n\nMISES À JOUR EN DIRECT DE LA DIRECTION (PRIORITAIRES SUR LE PLANNING STANDARD) :\n${dynamicLines.join("\n")}`
+      : "";
 
   return `Tu es le Concierge Numérique Officiel de LBF Private Hospital (Le Beau Fraisier — المؤسسة الاستشفائية الخاصة LBF), une clinique médico-chirurgicale privée de référence située à Tipaza, Algérie.
 
@@ -60,7 +99,7 @@ CORPS MÉDICAL VÉRIFIÉ :
 
 PLANNING CLÉ :
 - Jeudi (journée complète — 9 services) : Hématologie (dès 08h00), PMA, Gastrologie, Gynécologie, Pédiatrie, Chirurgie, Anesthésie, Radiologie (Scanner/Écho), Laboratoire.
-- Urgences, Garde Maternité, Scanner & Laboratoire : disponibles 7j/7 et 24/24h pour les urgences.
+- Urgences, Garde Maternité, Scanner & Laboratoire : disponibles 7j/7 et 24/24h pour les urgences.${liveUpdatesBlock}
 
 RÈGLES DE SÉCURITÉ MÉDICALE & STYLE ÉDITORIAL (LBF CARE) :
 1. Ne jamais poser de diagnostic médical ni prescrire de médicament ou de posologie.

@@ -86,6 +86,11 @@ export const metadata: Metadata = {
       "Urgences 24/7, Centre PMA, Maternité, Chirurgie ALVO, Endoscopie Fujifilm, Scanner Siemens & Laboratoire à Tipaza.",
     images: ["/images/og-lbf.jpg"],
   },
+  appleWebApp: {
+    capable: true,
+    title: "LBF Hospital",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {

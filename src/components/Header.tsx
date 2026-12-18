@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Phone,
@@ -11,6 +12,8 @@ import {
   FileCheck2,
   ArrowUpRight,
   Search,
+  Megaphone,
+  CalendarClock,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { HOSPITAL_INFO, UI_COPY } from "@/data/hospitalData";
@@ -40,6 +43,40 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("");
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
+  const [cmsAnnouncement, setCmsAnnouncement] = useState<{
+    enabled: boolean;
+    fr: string;
+    ar: string;
+  } | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/public/cms")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            announcementEnabled?: boolean;
+            announcementFr?: string;
+            announcementAr?: string;
+          } | null
+        ) => {
+          if (!alive || !data) return;
+          if (data.announcementEnabled && (data.announcementFr || data.announcementAr)) {
+            setCmsAnnouncement({
+              enabled: true,
+              fr: data.announcementFr || "",
+              ar: data.announcementAr || "",
+            });
+          }
+        }
+      )
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -158,6 +195,30 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
           </div>
         </div>
       </div>
+
+      {/* Live Admin CMS Public Announcement Ribbon (only shown when enabled in /admin -> Site Public) */}
+      {cmsAnnouncement?.enabled && !bannerDismissed && !scrolled && (
+        <div className="pointer-events-auto bg-mineral/95 backdrop-blur-md border-b border-white/12 text-ivory">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-3 text-[11px] sm:text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Megaphone className="w-3.5 h-3.5 text-champagne shrink-0" strokeWidth={1.6} />
+              <p className="truncate font-medium">
+                {lang === "ar"
+                  ? cmsAnnouncement.ar || cmsAnnouncement.fr
+                  : cmsAnnouncement.fr || cmsAnnouncement.ar}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBannerDismissed(true)}
+              aria-label={lang === "ar" ? "إغلاق الإعلان" : "Fermer l'annonce"}
+              className="w-5 h-5 rounded-full hover:bg-white/15 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Adaptive Architectural Bar: Transparent Glass on Hero -> Floating Alabaster Island on Scroll */}
       <div
@@ -428,24 +489,34 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
                   <Calendar className="w-4 h-4 text-wood" strokeWidth={1.5} />
                   <span>{t(UI_COPY.nav.bookCta)}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onOpenPortal();
-                  }}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-full bg-white border border-taupe/25 text-anthracite text-sm font-medium cursor-pointer"
-                >
-                  <FileCheck2
-                    className="w-4 h-4 text-mineral"
-                    strokeWidth={1.5}
-                  />
-                  <span>
-                    {lang === "ar"
-                      ? "نتائج التحاليل والأشعة"
-                      : "Résultats Laboratoire & Scanner"}
-                  </span>
-                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/resultats"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex items-center justify-center gap-1.5 py-3 px-3 rounded-full bg-white border border-taupe/25 text-anthracite text-xs font-medium"
+                  >
+                    <FileCheck2
+                      className="w-3.5 h-3.5 text-mineral shrink-0"
+                      strokeWidth={1.5}
+                    />
+                    <span className="truncate">
+                      {lang === "ar" ? "النتائج (QR)" : "Résultats (QR)"}
+                    </span>
+                  </Link>
+                  <Link
+                    href="/suivi"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex items-center justify-center gap-1.5 py-3 px-3 rounded-full bg-white border border-taupe/25 text-anthracite text-xs font-medium"
+                  >
+                    <CalendarClock
+                      className="w-3.5 h-3.5 text-wood-dark shrink-0"
+                      strokeWidth={1.5}
+                    />
+                    <span className="truncate">
+                      {lang === "ar" ? "تتبّع موعدي" : "Suivi RDV"}
+                    </span>
+                  </Link>
+                </div>
               </div>
 
               <div className="p-5 rounded-2xl bg-anthracite text-ivory space-y-2.5 text-xs">

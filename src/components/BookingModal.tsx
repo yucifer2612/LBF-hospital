@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
@@ -1287,6 +1288,22 @@ export function BookingModal({
                         </span>
                       </button>
                     </div>
+
+                    <Link
+                      href={`/suivi?ref=${encodeURIComponent(bookingRef)}`}
+                      onClick={onClose}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-ivory hover:bg-stone border border-taupe/25 text-xs font-medium text-anthracite transition-colors"
+                    >
+                      <span>
+                        {lang === "ar"
+                          ? "تتبّع حالة موعدي مباشرة"
+                          : "Suivre le statut de mon rendez-vous en direct"}
+                      </span>
+                      <ArrowRight
+                        className="w-3.5 h-3.5 text-mineral rtl:rotate-180"
+                        strokeWidth={1.6}
+                      />
+                    </Link>
                   </motion.div>
                 )}
               </AnimatePresence>

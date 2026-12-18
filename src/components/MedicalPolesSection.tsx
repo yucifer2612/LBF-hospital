@@ -25,6 +25,7 @@ import {
   MEDICAL_POLES,
   SPECIALTIES,
   getPractitionersForSpecialty,
+  type PoleId,
   type SpecialtyId,
   type SpecialtyItem,
 } from "@/data/hospitalData";
@@ -34,6 +35,7 @@ import {
   ArchitecturalRule,
   StaggerGroup,
   StaggerItem,
+  SegmentedTabPill,
   acquireScrollLock,
   releaseScrollLock,
 } from "./MotionPrimitives";
@@ -61,6 +63,15 @@ export function MedicalPolesSection({
   const { lang, isRtl, t } = useLanguage();
   const [selectedSpecialty, setSelectedSpecialty] =
     useState<SpecialtyItem | null>(null);
+  const [activeMobilePole, setActiveMobilePole] =
+    useState<PoleId>("mere-enfant");
+
+  const mobilePoleTabs: { id: PoleId; shortFr: string; shortAr: string }[] = [
+    { id: "mere-enfant", shortFr: "Mère & PMA", shortAr: "الأم و PMA" },
+    { id: "chirurgie-critiques", shortFr: "Chirurgie", shortAr: "الجراحة" },
+    { id: "medecine-specialites", shortFr: "Médecine", shortAr: "الطب" },
+    { id: "diagnostic", shortFr: "Diagnostic", shortAr: "التشخيص" },
+  ];
 
   useEffect(() => {
     if (!selectedSpecialty) return;
@@ -83,11 +94,11 @@ export function MedicalPolesSection({
   return (
     <section
       id="poles"
-      className="scroll-mt-28 py-24 lg:py-32 bg-stone relative"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-stone relative"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Editorial Section Header */}
-        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10">
+        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-7 sm:pb-10">
           <div className="max-w-2xl space-y-3">
             <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
               {lang === "ar" ? "الأقطاب الطبية المتخصصة" : "Pôles d'Excellence"}
@@ -106,8 +117,36 @@ export function MedicalPolesSection({
         </Reveal>
         <ArchitecturalRule />
 
+        {/* Mobile Pole Selector Tabs (< lg) — Cuts ~2000px of vertical scroll while keeping every specialty 1 tap away */}
+        <div className="lg:hidden mt-6">
+          <div
+            role="tablist"
+            aria-label={lang === "ar" ? "الأقطاب الطبية" : "Pôles médicaux"}
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-taupe/22 shadow-[0_2px_10px_rgba(27,31,38,0.04)] overflow-x-auto max-w-full no-scrollbar"
+          >
+            {mobilePoleTabs.map((tab) => {
+              const active = activeMobilePole === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveMobilePole(tab.id)}
+                  className={`relative z-10 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    active ? "text-ivory" : "text-ink-muted hover:text-anthracite"
+                  }`}
+                >
+                  {active && <SegmentedTabPill layoutId="mobile-pole-pill" />}
+                  <span>{lang === "ar" ? tab.shortAr : tab.shortFr}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Architectural Bento Grid of 5 Poles with Quiet Stagger */}
-        <StaggerGroup stagger={0.075} className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <StaggerGroup stagger={0.075} className="mt-5 lg:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
           {MEDICAL_POLES.map((pole, idx) => {
             // Asymmetric editorial grid rhythm:
             // Pole 1 (Mère-Enfant & PMA, 3 specialties): 7 cols
@@ -127,6 +166,10 @@ export function MedicalPolesSection({
                 : "lg:col-span-12";
 
             const isEmergency = pole.accent === "emergency";
+            const mobileVisibility =
+              isEmergency || pole.id === activeMobilePole
+                ? "flex"
+                : "hidden lg:flex";
 
             if (isEmergency) {
               const urg = SPECIALTIES.urgences;
@@ -179,7 +222,7 @@ export function MedicalPolesSection({
             return (
               <StaggerItem
                 key={pole.id}
-                className={`${colSpan} lbf-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6`}
+                className={`${colSpan} ${mobileVisibility} lbf-card rounded-2xl p-5 sm:p-8 flex-col justify-between gap-5 sm:gap-6`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">

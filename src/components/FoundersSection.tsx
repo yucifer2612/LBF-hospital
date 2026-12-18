@@ -50,7 +50,7 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
   return (
     <section
       id="fondateurs"
-      className="scroll-mt-28 py-20 lg:py-28 bg-anthracite text-ivory relative overflow-hidden"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-anthracite text-ivory relative overflow-hidden"
     >
       {/* Subtle warm ambient light matching the founders' studio backdrop */}
       <div
@@ -112,12 +112,25 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
         </Reveal>
         <ArchitecturalRule tone="dark" />
 
-        {/* 3 Co-Founders Editorial Portrait Cards with Quiet Cascade */}
-        <StaggerGroup stagger={0.09} className="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Mobile swipe cue */}
+        <div className="lg:hidden mt-7 mb-2 flex items-center justify-between text-[11px] text-champagne/80 px-0.5">
+          <span>
+            {lang === "ar"
+              ? "اسحب للتعرّف على المؤسسين الثلاثة"
+              : "Glissez pour découvrir les 3 co-fondateurs"}
+          </span>
+          <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span>
+        </div>
+
+        {/* 3 Co-Founders Editorial Portrait Cards (Snap-Rail on Mobile, 3-Col Grid on Desktop) */}
+        <StaggerGroup
+          stagger={0.09}
+          className="mt-2 lg:mt-12 flex lg:grid overflow-x-auto lg:overflow-visible snap-x snap-mandatory lg:snap-none gap-4 lg:gap-6 -mx-4 px-4 lg:mx-0 lg:px-0 pb-3 lg:pb-0 no-scrollbar lg:grid-cols-3"
+        >
           {FOUNDERS.map((founder) => (
             <StaggerItem
               key={founder.id}
-              className="group rounded-2xl overflow-hidden bg-anthracite-soft border border-white/12 flex flex-col justify-between shadow-[0_20px_48px_rgba(0,0,0,0.28)]"
+              className="w-[84vw] max-w-[350px] lg:w-auto lg:max-w-none shrink-0 snap-center group rounded-2xl overflow-hidden bg-anthracite-soft border border-white/12 flex flex-col justify-between shadow-[0_20px_48px_rgba(0,0,0,0.28)]"
             >
               <div>
                 {/* Cinema Interview Portrait */}

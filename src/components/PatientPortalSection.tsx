@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   FileCheck2,
@@ -15,6 +16,7 @@ import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
+  ArrowUpRight,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { DEMO_PATIENT_ACCESS, HOSPITAL_INFO } from "@/data/hospitalData";
@@ -300,19 +302,27 @@ function ReportPreviewModal({
   );
 }
 
-function PatientPortalInteractiveCard({
+export function PatientPortalInteractiveCard({
   idPrefix,
   autoDemoUnlock = false,
+  initialCode = "",
 }: {
   idPrefix: string;
   autoDemoUnlock?: boolean;
+  initialCode?: string;
 }) {
   const { lang, t } = useLanguage();
-  const [patientCode, setPatientCode] = useState("");
+  const [patientCode, setPatientCode] = useState(initialCode);
   const [birthDate, setBirthDate] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewReport, setPreviewReport] = useState<ReportType | null>(null);
+
+  useEffect(() => {
+    if (initialCode && !patientCode) {
+      setPatientCode(initialCode.toUpperCase());
+    }
+  }, [initialCode, patientCode]);
 
   useEffect(() => {
     if (autoDemoUnlock) {
@@ -757,7 +767,7 @@ export function PatientPortalSection() {
   return (
     <section
       id="espace-patient"
-      className="scroll-mt-28 py-20 lg:py-28 bg-anthracite text-ivory relative overflow-hidden"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-anthracite text-ivory relative overflow-hidden"
     >
       <div
         className="pointer-events-none absolute inset-0 opacity-28"
@@ -810,6 +820,31 @@ export function PatientPortalSection() {
                     : "Aperçu clinique structuré et export PDF prêt pour votre médecin traitant."}
                 </span>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <Link
+                href="/resultats"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/8 hover:bg-white/14 border border-white/15 text-xs font-medium text-champagne transition-colors"
+              >
+                <span>
+                  {lang === "ar"
+                    ? "صفحة النتائج المستقلة (QR)"
+                    : "Portail Résultats dédié (QR)"}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5 rtl:-scale-x-100" />
+              </Link>
+              <Link
+                href="/suivi"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/6 hover:bg-white/12 border border-white/12 text-xs font-medium text-ivory/85 transition-colors"
+              >
+                <span>
+                  {lang === "ar"
+                    ? "تتبّع حالة موعدك"
+                    : "Suivre mon rendez-vous"}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5 rtl:-scale-x-100" />
+              </Link>
             </div>
           </Reveal>
 

@@ -142,7 +142,7 @@ export function GallerySection() {
   return (
     <section
       id="plateau-technique"
-      className="scroll-mt-28 py-24 lg:py-32 bg-stone border-b border-taupe/18"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-stone border-b border-taupe/18"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Clean Centered Header */}
@@ -305,8 +305,18 @@ export function GallerySection() {
                 transition={{ duration: 0.28, ease: APPLE_EASE }}
                 className="space-y-8"
               >
-                {/* Museum-Grade Featured-Hero 5-Photo Mosaic */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {/* Mobile swipe affordance */}
+                <div className="md:hidden -mb-5 flex items-center justify-between text-[11px] text-taupe-dark px-0.5">
+                  <span>
+                    {lang === "ar"
+                      ? `اسحب لاستكشاف ${visibleItems.length} صور (اضغط للتكبير)`
+                      : `Glissez les ${visibleItems.length} vues (touchez pour agrandir)`}
+                  </span>
+                  <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span>
+                </div>
+
+                {/* Museum-Grade Featured-Hero Mosaic (Desktop) / 82vw Horizontal Snap-Rail (Mobile) */}
+                <div className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-3.5 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar md:grid-cols-2 lg:grid-cols-3">
                   {visibleItems.map((item, idx) => {
                     const isFeatured = Boolean(item.featured);
                     return (
@@ -314,7 +324,7 @@ export function GallerySection() {
                         key={item.id}
                         type="button"
                         onClick={() => setLightboxIndex(idx)}
-                        className={`group lbf-card rounded-2xl overflow-hidden text-start flex flex-col cursor-pointer transition-all hover:border-taupe/45 hover:shadow-[0_16px_38px_rgba(27,31,38,0.08)] ${
+                        className={`w-[82vw] max-w-[340px] md:w-auto md:max-w-none shrink-0 snap-center group lbf-card rounded-2xl overflow-hidden text-start flex flex-col cursor-pointer transition-all hover:border-taupe/45 hover:shadow-[0_16px_38px_rgba(27,31,38,0.08)] ${
                           isFeatured ? "md:col-span-2 lg:col-span-2" : ""
                         }`}
                       >
@@ -357,11 +367,11 @@ export function GallerySection() {
 
                 {/* Concise Hospitality Tier Strip shown ONLY inside the Hébergement VIP Tab (zero duplicate section!) */}
                 {activeTab === "hebergement" && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+                  <div className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-3.5 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar md:grid-cols-3 pt-2">
                     {HOSPITALITY_TIERS.map((tier) => (
                       <div
                         key={tier.id}
-                        className={`rounded-2xl p-6 border ${
+                        className={`w-[82vw] max-w-[330px] md:w-auto md:max-w-none shrink-0 snap-center rounded-2xl p-5 sm:p-6 border ${
                           tier.highlight
                             ? "bg-anthracite text-ivory border-wood/40"
                             : "bg-white text-anthracite border-taupe/20"

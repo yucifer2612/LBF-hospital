@@ -24,6 +24,7 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
   const { lang, t } = useLanguage();
   const [activeCategory, setActiveCategory] = useState<FaqCategoryId>("urgences");
   const [openId, setOpenId] = useState<string>(MEDICAL_FAQS[0].id);
+  const [showAllMobile, setShowAllMobile] = useState(false);
 
   const visibleFaqs = useMemo(
     () => MEDICAL_FAQS.filter((f) => f.category === activeCategory),
@@ -32,6 +33,7 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
 
   const handleCategoryChange = (cat: FaqCategoryId) => {
     setActiveCategory(cat);
+    setShowAllMobile(false);
     const first = MEDICAL_FAQS.find((f) => f.category === cat);
     if (first) setOpenId(first.id);
   };
@@ -39,7 +41,7 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
   return (
     <section
       id="faq"
-      className="scroll-mt-28 py-24 lg:py-28 bg-ivory border-b border-taupe/16"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-ivory border-b border-taupe/16"
     >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8">
@@ -93,12 +95,14 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
 
         {/* Accordion */}
         <div className="mt-6 space-y-3">
-          {visibleFaqs.map((faq) => {
+          {visibleFaqs.map((faq, idx) => {
             const isOpen = openId === faq.id;
             return (
               <div
                 key={faq.id}
-                className="lbf-card rounded-2xl overflow-hidden transition-colors"
+                className={`lbf-card rounded-2xl overflow-hidden transition-colors ${
+                  !showAllMobile && idx >= 3 ? "hidden sm:block" : ""
+                }`}
               >
                 <button
                   type="button"
@@ -135,6 +139,31 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
               </div>
             );
           })}
+
+          {visibleFaqs.length > 3 && (
+            <div className="sm:hidden pt-1 text-center">
+              <button
+                type="button"
+                onClick={() => setShowAllMobile((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-taupe/25 text-xs font-medium text-anthracite cursor-pointer"
+              >
+                <span>
+                  {showAllMobile
+                    ? lang === "ar"
+                      ? "عرض أقل"
+                      : "Afficher moins"
+                    : lang === "ar"
+                    ? `عرض المزيد (+${visibleFaqs.length - 3})`
+                    : `Voir plus de questions (+${visibleFaqs.length - 3})`}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-mineral transition-transform ${
+                    showAllMobile ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

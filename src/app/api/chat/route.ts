@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { HOSPITAL_INFO, SPECIALTIES } from "@/data/hospitalData";
+import { loadHospitalSnapshot } from "@/lib/adminStore";
+import type { ScheduleSlotOverride } from "@/lib/adminTypes";
 import {
   buildLbfSystemPrompt,
   generateLocalConciergeReply,
@@ -59,7 +61,8 @@ function sanitizeConciergeReply(raw: string): string {
 function executeConciergeTool(
   name: string,
   rawArgs: string,
-  collectedActions: ConciergeClientAction[]
+  collectedActions: ConciergeClientAction[],
+  scheduleOverrides?: Record<string, ScheduleSlotOverride>
 ): string {
   let args: Record<string, unknown> = {};
   try {
@@ -206,12 +209,24 @@ function executeConciergeTool(
           typeof args.specialty === "string" ? args.specialty : undefined,
       });
 
-      if (schedule.slots.length > 0) {
+      const mergedSlots = schedule.slots
+        .filter((slot) => scheduleOverrides?.[slot.id]?.active !== false)
+        .map((slot) => {
+          const ov = scheduleOverrides?.[slot.id];
+          if (!ov) return slot;
+          return {
+            ...slot,
+            hoursFr: ov.hoursFr || slot.hoursFr,
+            hoursAr: ov.hoursAr || slot.hoursAr,
+          };
+        });
+
+      if (mergedSlots.length > 0) {
         collectedActions.push({
           type: "schedule_card",
           titleFr: schedule.titleFr,
           titleAr: schedule.titleAr,
-          slots: schedule.slots,
+          slots: mergedSlots,
         });
       } else {
         collectedActions.push({
@@ -223,7 +238,14 @@ function executeConciergeTool(
         });
       }
 
-      return schedule.summaryJson;
+      return JSON.stringify({
+        ok: mergedSlots.length > 0,
+        slots: mergedSlots.map((s) => ({
+          day: s.dayFr,
+          specialty: s.specialtyFr,
+          hours: s.hoursFr,
+        })),
+      });
     }
 
     case "open_booking_modal": {
@@ -417,8 +439,23 @@ export async function POST(request: Request) {
       });
     }
 
+    let liveCms:
+      | {
+          announcementEnabled?: boolean;
+          announcementFr?: string;
+          announcementAr?: string;
+          scheduleOverrides?: Record<string, ScheduleSlotOverride>;
+        }
+      | undefined;
+    try {
+      const snap = await loadHospitalSnapshot();
+      liveCms = snap.cmsSettings;
+    } catch {
+      liveCms = undefined;
+    }
+
     const conversationMessages: Record<string, unknown>[] = [
-      { role: "system", content: buildLbfSystemPrompt(lang) },
+      { role: "system", content: buildLbfSystemPrompt(lang, liveCms) },
       ...messages,
     ];
 
@@ -465,7 +502,8 @@ export async function POST(request: Request) {
         const resultJson = executeConciergeTool(
           tc.function.name,
           tc.function.arguments,
-          collectedActions
+          collectedActions,
+          liveCms?.scheduleOverrides
         );
         toolResultMessages.push({
           role: "tool",

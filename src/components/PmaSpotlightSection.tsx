@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Lock, Calendar, Microscope, HeartHandshake } from "lucide-react";
+import Link from "next/link";
+import { Lock, Calendar, Microscope, HeartHandshake, ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   PMA_JOURNEY_STEPS,
@@ -29,14 +30,14 @@ export function PmaSpotlightSection({
   return (
     <section
       id="centre-pma"
-      className="scroll-mt-28 py-24 lg:py-32 bg-ivory border-y border-taupe/18 relative overflow-hidden"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-ivory border-y border-taupe/18 relative overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Reveal className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+        <Reveal className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-14 items-center">
           {/* Left Column: Authentic PMA Embryology Imagery Collage with Optical Parallax */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className="lg:col-span-5 space-y-4 sm:space-y-5">
             <div className="relative rounded-2xl overflow-hidden border border-taupe/25 bg-white shadow-[0_20px_50px_rgba(27,31,38,0.08)]">
-              <ParallaxImageFrame intensity={18} className="aspect-[4/5] w-full">
+              <ParallaxImageFrame intensity={18} className="aspect-[16/10] sm:aspect-[4/5] w-full">
                 <SafeImage
                   src="/images/pma-care.jpg"
                   alt={
@@ -117,12 +118,15 @@ export function PmaSpotlightSection({
               </p>
             </div>
 
-            {/* Numbered 4-Step Sequential Journey with Quiet Cascade */}
-            <StaggerGroup stagger={0.075} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Numbered 4-Step Sequential Journey — Horizontal Snap-Rail on Mobile, 2x2 Grid on Desktop */}
+            <StaggerGroup
+              stagger={0.075}
+              className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-4 -mx-4 px-4 sm:mx-0 sm:px-0 pb-2 sm:pb-0 no-scrollbar sm:grid-cols-2"
+            >
               {PMA_JOURNEY_STEPS.map((step) => (
                 <StaggerItem
                   key={step.stepNumber}
-                  className="bg-white rounded-2xl p-5 border border-taupe/20 flex flex-col gap-2.5"
+                  className="w-[76vw] max-w-[290px] sm:w-auto sm:max-w-none shrink-0 snap-center bg-white rounded-2xl p-4 sm:p-5 border border-taupe/20 flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between">
                     <span className="editorial-serif text-2xl font-medium text-wood-dark">
@@ -193,18 +197,27 @@ export function PmaSpotlightSection({
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onBookSpecialty("pma")}
-                className="btn-lbf-dark inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full text-sm font-medium shrink-0 cursor-pointer"
-              >
-                <Calendar className="w-4 h-4 text-wood" strokeWidth={1.5} />
-                <span>
-                  {lang === "ar"
-                    ? "موعد سري في مركز PMA"
-                    : "Rendez-vous Confidentiel PMA"}
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <Link
+                  href="/pma"
+                  className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full bg-white hover:bg-stone border border-taupe/25 text-xs sm:text-sm font-medium text-anthracite transition-colors"
+                >
+                  <span>{lang === "ar" ? "صفحة PMA" : "Page Centre PMA"}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-mineral rtl:-scale-x-100" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => onBookSpecialty("pma")}
+                  className="btn-lbf-dark inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-medium shrink-0 cursor-pointer"
+                >
+                  <Calendar className="w-4 h-4 text-wood" strokeWidth={1.5} />
+                  <span>
+                    {lang === "ar"
+                      ? "موعد سري في مركز PMA"
+                      : "Rendez-vous Confidentiel PMA"}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </Reveal>

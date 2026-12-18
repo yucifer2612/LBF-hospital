@@ -585,6 +585,14 @@ export interface HospitalQuoteDevis {
   createdAt: string;
 }
 
+export interface ScheduleSlotOverride {
+  hoursFr?: string;
+  hoursAr?: string;
+  active?: boolean;
+  noteFr?: string;
+  noteAr?: string;
+}
+
 export interface SiteCmsSettings {
   announcementEnabled: boolean;
   announcementFr: string;
@@ -593,6 +601,7 @@ export interface SiteCmsSettings {
   emergencyStatusAr: string;
   hematologyNoteFr: string;
   hematologyNoteAr: string;
+  scheduleOverrides?: Record<string, ScheduleSlotOverride>;
 }
 
 export interface SecurityAuditEntry {

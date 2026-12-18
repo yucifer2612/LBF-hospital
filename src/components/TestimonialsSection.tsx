@@ -39,7 +39,7 @@ export function TestimonialsSection() {
   return (
     <section
       id="temoignages"
-      className="py-24 lg:py-28 bg-stone border-b border-taupe/18"
+      className="py-14 sm:py-20 lg:py-28 bg-stone border-b border-taupe/18"
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <Reveal className="text-center space-y-3 mb-12">

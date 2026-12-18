@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect, useRef } from "react";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 import { Header } from "@/components/Header";
 import { HeroSection } from "@/components/HeroSection";
+import { MobileQuickDock } from "@/components/MobileQuickDock";
 import { EquipmentTrustStrip } from "@/components/EquipmentTrustStrip";
 import { PatientHubSection } from "@/components/PatientHubSection";
 import { MedicalPolesSection } from "@/components/MedicalPolesSection";
@@ -121,6 +122,8 @@ export default function HomePage() {
           onOpenPortal={() => openPortalModal(false)}
           onOpenAi={openAiConcierge}
         />
+
+        <MobileQuickDock />
 
         <EquipmentTrustStrip />
 

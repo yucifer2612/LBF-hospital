@@ -60,7 +60,7 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
   return (
     <section
       id="equipe"
-      className="scroll-mt-28 py-24 lg:py-32 bg-ivory border-b border-taupe/16"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-ivory border-b border-taupe/16"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Centered Apple-Style Header */}
@@ -112,7 +112,7 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
           </div>
         </div>
 
-        {/* Apple Leadership Minimalist 3-Column Portrait Grid with Quiet Stagger */}
+        {/* Apple Leadership Minimalist 3-Column Grid (Desktop) / 78vw Horizontal Snap-Rail (Mobile) */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeFilter}
@@ -121,14 +121,23 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.25, ease: APPLE_EASE }}
           >
+            <div className="sm:hidden mt-6 mb-2 flex items-center justify-between text-[11px] text-taupe-dark px-0.5">
+              <span>
+                {lang === "ar"
+                  ? `اسحب لاستعراض ${filteredMembers.length} أخصائيين`
+                  : `Glissez pour découvrir les ${filteredMembers.length} praticiens`}
+              </span>
+              <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span>
+            </div>
+
             <StaggerGroup
               stagger={0.055}
-              className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+              className="mt-2 sm:mt-10 flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-4 sm:gap-6 -mx-4 px-4 sm:mx-0 sm:px-0 pb-3 sm:pb-0 no-scrollbar sm:grid-cols-2 lg:grid-cols-3"
             >
               {filteredMembers.map((member) => (
                 <StaggerItem
                   key={member.id}
-                  className="group lbf-card rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:border-taupe/45 hover:shadow-[0_14px_34px_rgba(27,31,38,0.07)]"
+                  className="w-[78vw] max-w-[305px] sm:w-auto sm:max-w-none shrink-0 snap-center group lbf-card rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:border-taupe/45 hover:shadow-[0_14px_34px_rgba(27,31,38,0.07)]"
                 >
                 <button
                   type="button"

@@ -20,6 +20,7 @@ import {
   type DayKey,
   type SpecialtyId,
 } from "@/data/hospitalData";
+import type { ScheduleSlotOverride } from "@/lib/adminTypes";
 import {
   APPLE_EASE,
   Reveal,
@@ -37,12 +38,45 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
   const [selectedDay, setSelectedDay] = useState<DayKey>("jeudi");
   const [selectedSpecialty, setSelectedSpecialty] = useState<SpecialtyId | "all">("all");
   const [specMenuOpen, setSpecMenuOpen] = useState(false);
+  const [showAllMobile, setShowAllMobile] = useState(false);
+  const [liveOverrides, setLiveOverrides] = useState<
+    Record<string, ScheduleSlotOverride>
+  >({});
+  const [hematoNote, setHematoNote] = useState<{ fr?: string; ar?: string }>({});
   const specMenuRef = useRef<HTMLDivElement | null>(null);
   const [liveClock, setLiveClock] = useState<{
     timeStr: string;
     todayKey: DayKey;
     labOpen: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/public/cms")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            scheduleOverrides?: Record<string, ScheduleSlotOverride>;
+            hematologyNoteFr?: string;
+            hematologyNoteAr?: string;
+          } | null
+        ) => {
+          if (!alive || !data) return;
+          if (data.scheduleOverrides) setLiveOverrides(data.scheduleOverrides);
+          if (data.hematologyNoteFr || data.hematologyNoteAr) {
+            setHematoNote({
+              fr: data.hematologyNoteFr,
+              ar: data.hematologyNoteAr,
+            });
+          }
+        }
+      )
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
@@ -112,12 +146,23 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
   const filteredSlots = useMemo(() => {
     return WEEKLY_SCHEDULE.filter((slot) => {
       if (slot.day !== selectedDay) return false;
+      if (liveOverrides[slot.id]?.active === false) return false;
       if (selectedSpecialty !== "all" && slot.specialtyId !== selectedSpecialty) {
         return false;
       }
       return true;
+    }).map((slot) => {
+      const ov = liveOverrides[slot.id];
+      if (!ov || (!ov.hoursFr && !ov.hoursAr)) return slot;
+      return {
+        ...slot,
+        hours: {
+          fr: ov.hoursFr || slot.hours.fr,
+          ar: ov.hoursAr || slot.hours.ar,
+        },
+      };
     });
-  }, [selectedDay, selectedSpecialty]);
+  }, [selectedDay, selectedSpecialty, liveOverrides]);
 
   // If current day has no match for chosen specialty, find days where that specialty IS available
   const alternativeDays = useMemo(() => {
@@ -133,10 +178,10 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
   const activeDayObj = DAYS_OF_WEEK.find((d) => d.key === selectedDay)!;
 
   return (
-    <section id="planning" className="scroll-mt-28 py-24 lg:py-32 bg-stone">
+    <section id="planning" className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-stone">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8">
+        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 sm:pb-8">
           <div className="space-y-3 max-w-2xl">
             <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
               {lang === "ar"
@@ -176,8 +221,8 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
               <span className="w-2 h-2 rounded-full bg-wood shrink-0" />
               <span>
                 {lang === "ar"
-                  ? "أمراض الدم: كل خميس من 08:00"
-                  : "Hématologie : chaque jeudi dès 08h00"}
+                  ? hematoNote.ar || "أمراض الدم: كل خميس من 08:00"
+                  : hematoNote.fr || "Hématologie : chaque jeudi dès 08h00"}
               </span>
             </div>
           </div>
@@ -203,7 +248,10 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setSelectedDay(day.key)}
+                  onClick={() => {
+                    setSelectedDay(day.key);
+                    setShowAllMobile(false);
+                  }}
                   className={`relative z-10 px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? "text-ivory"
@@ -362,13 +410,14 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
               className="divide-y divide-taupe/14"
             >
               {filteredSlots.length > 0 ? (
-                filteredSlots.map((slot) => (
-                  <div
-                    key={slot.id}
-                    className={`px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors hover:bg-ivory/50 ${
-                      slot.featured ? "bg-[#FBF9F6]" : "bg-white"
-                    }`}
-                  >
+                <>
+                  {filteredSlots.map((slot, idx) => (
+                    <div
+                      key={slot.id}
+                      className={`px-4 sm:px-6 py-3.5 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 transition-colors hover:bg-ivory/50 ${
+                        slot.featured ? "bg-[#FBF9F6]" : "bg-white"
+                      } ${!showAllMobile && idx >= 4 ? "hidden md:flex" : ""}`}
+                    >
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 min-w-0">
                       {/* Service Title + Note */}
                       <div className="min-w-0 space-y-1">
@@ -412,7 +461,7 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
                     <button
                       type="button"
                       onClick={() => onBookSlot(slot.specialtyId, slot.day)}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-anthracite/15 bg-ivory hover:bg-anthracite hover:text-ivory text-anthracite text-xs font-medium transition-colors shrink-0 cursor-pointer self-start md:self-center"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-anthracite/15 bg-ivory hover:bg-anthracite hover:text-ivory text-anthracite text-xs font-medium transition-colors shrink-0 cursor-pointer self-start md:self-center"
                     >
                       <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>
@@ -422,7 +471,32 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
                       </span>
                     </button>
                   </div>
-                ))
+                  ))}
+                  {filteredSlots.length > 4 && (
+                    <div className="md:hidden px-4 py-3.5 bg-ivory/70 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllMobile((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-taupe/25 text-xs font-semibold text-anthracite cursor-pointer"
+                      >
+                        <span>
+                          {showAllMobile
+                            ? lang === "ar"
+                              ? "عرض أقل"
+                              : "Réduire la liste"
+                            : lang === "ar"
+                            ? `عرض كل المواعيد (+${filteredSlots.length - 4})`
+                            : `Voir tous les créneaux (+${filteredSlots.length - 4})`}
+                        </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 text-mineral transition-transform ${
+                            showAllMobile ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="px-6 py-12 text-center space-y-4">
                   <p className="text-sm text-ink-muted">

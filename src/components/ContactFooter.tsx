@@ -40,11 +40,12 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
 
   const quickLinks = [
     { href: "#poles", label: t(UI_COPY.nav.poles) },
-    { href: "#centre-pma", label: t(UI_COPY.nav.pma) },
+    { href: "/pma", label: t(UI_COPY.nav.pma) },
     { href: "#planning", label: t(UI_COPY.nav.planning) },
+    { href: "/resultats", label: lang === "ar" ? "بوابة النتائج (QR)" : "Portail Résultats (QR)" },
+    { href: "/suivi", label: lang === "ar" ? "تتبّع موعدي" : "Suivi Rendez-vous" },
     { href: "#plateau-technique", label: t(UI_COPY.nav.plateau) },
     { href: "#fondateurs", label: lang === "ar" ? "المؤسِّسون والإدارة" : "Direction & Fondateurs" },
-    { href: "#espace-patient", label: t(UI_COPY.nav.portal) },
   ];
 
   const embedUrl = getGoogleMapsEmbedUrl(
@@ -77,7 +78,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
       {/* Contact & Bespoke Architectural Google Maps Section */}
       <section
         id="contact"
-        className="scroll-mt-28 py-20 lg:py-28 bg-stone relative"
+        className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-stone relative"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Editorial Section Header */}

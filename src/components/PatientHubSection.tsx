@@ -118,7 +118,7 @@ export function PatientHubSection({
   return (
     <section
       id="orientation"
-      className="scroll-mt-28 py-24 lg:py-32 bg-ivory border-b border-taupe/16"
+      className="scroll-mt-28 py-14 sm:py-20 lg:py-28 bg-ivory border-b border-taupe/16"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Clean Centered Apple-Style Header */}
@@ -186,7 +186,29 @@ export function PatientHubSection({
                 transition={{ duration: 0.28, ease: APPLE_EASE }}
                 className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
               >
-                <div className="lg:col-span-6 space-y-2.5">
+                {/* Mobile compact horizontal pill rail (< lg) so recommended doctor card appears immediately below! */}
+                <div className="lg:col-span-6">
+                  <div className="lg:hidden flex items-center gap-2 overflow-x-auto -mx-4 px-4 pb-2 no-scrollbar">
+                    {CARE_PATHWAYS.map((path) => {
+                      const active = path.id === selectedPathId;
+                      return (
+                        <button
+                          key={path.id}
+                          type="button"
+                          onClick={() => setSelectedPathId(path.id)}
+                          className={`shrink-0 px-4 py-2.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                            active
+                              ? "bg-anthracite text-ivory border-anthracite"
+                              : "bg-white text-anthracite border-taupe/22"
+                          }`}
+                        >
+                          {t(path.label)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="hidden lg:block space-y-2.5">
                   {CARE_PATHWAYS.map((path) => {
                     const active = path.id === selectedPathId;
                     return (
@@ -221,6 +243,7 @@ export function PatientHubSection({
                       </button>
                     );
                   })}
+                  </div>
                 </div>
 
                 <div className="lg:col-span-6 lbf-card rounded-3xl p-6 sm:p-8 space-y-6">
@@ -305,12 +328,12 @@ export function PatientHubSection({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.28, ease: APPLE_EASE }}
-                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5"
+                className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-4 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar md:grid-cols-2 lg:grid-cols-4"
               >
                 {CHECKUP_PACKAGES.map((pkg) => (
                   <article
                     key={pkg.id}
-                    className="lbf-card rounded-2xl p-6 flex flex-col justify-between gap-6 hover:border-taupe/40 transition-colors"
+                    className="w-[82vw] max-w-[320px] md:w-auto md:max-w-none shrink-0 snap-center lbf-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 sm:gap-6 hover:border-taupe/40 transition-colors"
                   >
                     <div className="space-y-4">
                       <span className="inline-block text-[11px] font-medium text-wood-dark">

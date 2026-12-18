@@ -34,7 +34,13 @@ import {
   Database,
   KeyRound,
   Loader2,
+  QrCode,
+  Pencil,
+  PauseCircle,
+  PlayCircle,
+  RotateCcw,
 } from "lucide-react";
+import { printLabQrTicket } from "@/lib/labQrTicket";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   DAYS_OF_WEEK,
@@ -989,42 +995,104 @@ export function AppointmentsModule({
 /* ============================================================================
  * 3. SCHEDULE & MEDICAL TEAM — CLEAN 2-TAB SWITCH
  * ========================================================================== */
-export function ScheduleModule({ staff }: ModuleCommonProps) {
+export function ScheduleModule({ snapshot, staff, onMutate }: ModuleCommonProps) {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
+  const canEdit =
+    ROLE_DEFINITIONS[staff.role].canEditSchedule || staff.role === "superadmin";
   const [tab, setTab] = useState<"planning" | "team">("planning");
   const [activeDay, setActiveDay] = useState<DayKey>("jeudi");
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [draftHoursFr, setDraftHoursFr] = useState("");
+  const [draftHoursAr, setDraftHoursAr] = useState("");
+  const [savingSlot, setSavingSlot] = useState(false);
+
+  const overrides = snapshot.cmsSettings.scheduleOverrides || {};
 
   const slots = useMemo(
     () => WEEKLY_SCHEDULE.filter((s) => s.day === activeDay),
     [activeDay]
   );
 
+  const startEdit = (slot: (typeof WEEKLY_SCHEDULE)[number]) => {
+    const ov = overrides[slot.id];
+    setEditingSlotId(slot.id);
+    setDraftHoursFr(ov?.hoursFr || slot.hours.fr);
+    setDraftHoursAr(ov?.hoursAr || slot.hours.ar);
+  };
+
+  const handleSaveSlot = async (slotId: string) => {
+    setSavingSlot(true);
+    try {
+      await onMutate(
+        "update_schedule_override",
+        {
+          slotId,
+          hoursFr: draftHoursFr.trim(),
+          hoursAr: draftHoursAr.trim(),
+        },
+        isAr
+          ? "تم تحديث الجدول العام ومساعد LBF Care"
+          : "Planning public & LBF Care mis à jour"
+      );
+      setEditingSlotId(null);
+    } finally {
+      setSavingSlot(false);
+    }
+  };
+
+  const handleToggleSlotActive = async (slotId: string, currentlyActive: boolean) => {
+    await onMutate(
+      "update_schedule_override",
+      { slotId, active: !currentlyActive },
+      currentlyActive
+        ? isAr
+          ? "تم تعليق الموعد مؤقتاً على الموقع"
+          : "Créneau suspendu temporairement sur le site"
+        : isAr
+        ? "تم إعادة تفعيل الموعد على الموقع"
+        : "Créneau réactivé sur le site"
+    );
+  };
+
   return (
     <div className="space-y-6 w-full min-w-0">
-      <div className="inline-flex p-1 rounded-full bg-white border border-taupe/20">
-        <button
-          type="button"
-          onClick={() => setTab("planning")}
-          className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${
-            tab === "planning"
-              ? "bg-anthracite text-ivory"
-              : "text-ink-muted hover:text-anthracite"
-          }`}
-        >
-          {isAr ? "الجدول الأسبوعي" : "Planning Semaine"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("team")}
-          className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${
-            tab === "team"
-              ? "bg-anthracite text-ivory"
-              : "text-ink-muted hover:text-anthracite"
-          }`}
-        >
-          {isAr ? "الطاقم الطبي" : "Corps Médical"} ({MEDICAL_TEAM.length})
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex p-1 rounded-full bg-white border border-taupe/20">
+          <button
+            type="button"
+            onClick={() => setTab("planning")}
+            className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${
+              tab === "planning"
+                ? "bg-anthracite text-ivory"
+                : "text-ink-muted hover:text-anthracite"
+            }`}
+          >
+            {isAr ? "الجدول الأسبوعي" : "Planning Semaine"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("team")}
+            className={`px-4 py-2 rounded-full text-xs font-medium cursor-pointer ${
+              tab === "team"
+                ? "bg-anthracite text-ivory"
+                : "text-ink-muted hover:text-anthracite"
+            }`}
+          >
+            {isAr ? "الطاقم الطبي" : "Corps Médical"} ({MEDICAL_TEAM.length})
+          </button>
+        </div>
+
+        {tab === "planning" && canEdit && (
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-mineral bg-mineral-tint px-3 py-1.5 rounded-full">
+            <Globe className="w-3.5 h-3.5" />
+            <span>
+              {isAr
+                ? "التعديلات تتزامن مباشرة مع الموقع و LBF Care"
+                : "Synchronisé en direct avec le site & LBF Care"}
+            </span>
+          </span>
+        )}
       </div>
 
       {tab === "planning" ? (
@@ -1034,7 +1102,10 @@ export function ScheduleModule({ staff }: ModuleCommonProps) {
               <button
                 key={d.key}
                 type="button"
-                onClick={() => setActiveDay(d.key)}
+                onClick={() => {
+                  setActiveDay(d.key);
+                  setEditingSlotId(null);
+                }}
                 className={`shrink-0 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-colors ${
                   activeDay === d.key
                     ? "bg-anthracite text-ivory"
@@ -1047,23 +1118,137 @@ export function ScheduleModule({ staff }: ModuleCommonProps) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {slots.map((slot) => (
-              <div
-                key={slot.id}
-                className="min-w-0 overflow-hidden p-4 sm:p-5 rounded-2xl bg-white border border-taupe/18 space-y-2"
-              >
-                <p className="text-sm font-semibold text-anthracite leading-snug">
-                  {isAr ? slot.serviceTitle.ar : slot.serviceTitle.fr}
-                </p>
-                <p className="text-xs text-mineral font-medium flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                  <span>{isAr ? slot.hours.ar : slot.hours.fr}</span>
-                </p>
-                <p className="text-[11px] text-ink-muted">
-                  {isAr ? slot.location.ar : slot.location.fr}
-                </p>
-              </div>
-            ))}
+            {slots.map((slot) => {
+              const ov = overrides[slot.id];
+              const isPaused = ov?.active === false;
+              const isModified = Boolean(ov && (ov.hoursFr || ov.hoursAr || ov.active === false));
+              const displayHours = isAr
+                ? ov?.hoursAr || slot.hours.ar
+                : ov?.hoursFr || slot.hours.fr;
+              const isEditing = editingSlotId === slot.id;
+
+              return (
+                <div
+                  key={slot.id}
+                  className={`min-w-0 overflow-hidden p-4 sm:p-5 rounded-2xl border space-y-2.5 transition-colors ${
+                    isPaused
+                      ? "bg-ivory-warm/70 border-taupe/25 opacity-75"
+                      : isModified
+                      ? "bg-white border-mineral/35 shadow-[0_6px_20px_rgba(46,90,88,0.06)]"
+                      : "bg-white border-taupe/18"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-anthracite leading-snug">
+                      {isAr ? slot.serviceTitle.ar : slot.serviceTitle.fr}
+                    </p>
+                    {isPaused ? (
+                      <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-wood/15 text-wood-dark">
+                        {isAr ? "معلّق" : "Suspendu"}
+                      </span>
+                    ) : isModified ? (
+                      <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-mineral-tint text-mineral">
+                        {isAr ? "محدّث" : "Modifié"}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {isEditing ? (
+                    <div className="space-y-2 pt-1">
+                      <input
+                        type="text"
+                        value={draftHoursFr}
+                        onChange={(e) => setDraftHoursFr(e.target.value)}
+                        placeholder="Horaires FR (ex: 09h00 – 15h30)"
+                        className="w-full rounded-xl bg-ivory border border-taupe/25 px-3 py-1.5 text-xs text-anthracite outline-none focus:border-mineral"
+                      />
+                      <input
+                        type="text"
+                        dir="rtl"
+                        value={draftHoursAr}
+                        onChange={(e) => setDraftHoursAr(e.target.value)}
+                        placeholder="التوقيت بالعربية (مثال: 09:00 – 15:30)"
+                        className="w-full rounded-xl bg-ivory border border-taupe/25 px-3 py-1.5 text-xs text-anthracite outline-none focus:border-mineral"
+                      />
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={savingSlot}
+                          onClick={() => handleSaveSlot(slot.id)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{isAr ? "حفظ" : "Enregistrer"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingSlotId(null)}
+                          className="px-3 py-1.5 rounded-full bg-ivory border border-taupe/22 text-xs text-ink-muted hover:text-anthracite cursor-pointer"
+                        >
+                          {isAr ? "إلغاء" : "Annuler"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-xs text-mineral font-medium flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>{displayHours}</span>
+                      </p>
+                      <p className="text-[11px] text-ink-muted">
+                        {isAr ? slot.location.ar : slot.location.fr}
+                      </p>
+
+                      {canEdit && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-taupe/12">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(slot)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ivory hover:bg-ivory-warm border border-taupe/20 text-[11px] font-medium text-anthracite cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3 text-mineral" />
+                            <span>{isAr ? "تعديل التوقيت" : "Horaires"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSlotActive(slot.id, !isPaused)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ivory hover:bg-ivory-warm border border-taupe/20 text-[11px] font-medium text-anthracite cursor-pointer"
+                          >
+                            {isPaused ? (
+                              <>
+                                <PlayCircle className="w-3 h-3 text-mineral" />
+                                <span>{isAr ? "إعادة تفعيل" : "Réactiver"}</span>
+                              </>
+                            ) : (
+                              <>
+                                <PauseCircle className="w-3 h-3 text-wood-dark" />
+                                <span>{isAr ? "تعليق مؤقت" : "Suspendre"}</span>
+                              </>
+                            )}
+                          </button>
+                          {isModified && (
+                            <button
+                              type="button"
+                              title={isAr ? "استعادة الافتراضي" : "Réinitialiser"}
+                              onClick={() =>
+                                onMutate(
+                                  "update_schedule_override",
+                                  { slotId: slot.id, reset: true },
+                                  isAr ? "تمت استعادة التوقيت الأصلي" : "Horaire par défaut restauré"
+                                )
+                              }
+                              className="p-1.5 rounded-full bg-ivory hover:bg-ivory-warm border border-taupe/20 text-taupe-dark hover:text-anthracite cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : (
@@ -1798,7 +1983,24 @@ export function DiagnosticModule({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printLabQrTicket({
+                        accessCode: rep.accessCode,
+                        patientName: rep.patientName,
+                        examTitleFr: rep.examTitleFr,
+                        examTitleAr: rep.examTitleAr,
+                        category: rep.category,
+                        createdAt: rep.createdAt,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-ivory border border-taupe/25 text-anthracite text-xs font-medium cursor-pointer transition-colors"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-anthracite" />
+                    <span>{isAr ? "تذكرة QR" : "Ticket QR"}</span>
+                  </button>
                   {rep.fileKey && (
                     <a
                       href={`/api/reports/${rep.id}/download?redirect=1`}

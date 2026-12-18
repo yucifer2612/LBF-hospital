@@ -419,6 +419,55 @@ export async function POST(request: Request) {
         break;
       }
 
+      case "update_schedule_override": {
+        if (!perms.canEditSchedule && session.role !== "superadmin") {
+          return NextResponse.json({ error: "forbidden" }, { status: 403 });
+        }
+        const slotId = String(payload.slotId || "").trim().slice(0, 64);
+        if (!slotId) {
+          return NextResponse.json({ error: "missing_slot_id" }, { status: 400 });
+        }
+        const currentOverrides = {
+          ...(snap.cmsSettings.scheduleOverrides || {}),
+        };
+        if (payload.reset === true) {
+          delete currentOverrides[slotId];
+        } else {
+          const prev = currentOverrides[slotId] || {};
+          currentOverrides[slotId] = {
+            ...prev,
+            ...(typeof payload.hoursFr === "string"
+              ? { hoursFr: payload.hoursFr.trim().slice(0, 80) }
+              : {}),
+            ...(typeof payload.hoursAr === "string"
+              ? { hoursAr: payload.hoursAr.trim().slice(0, 80) }
+              : {}),
+            ...(typeof payload.active === "boolean"
+              ? { active: payload.active }
+              : {}),
+            ...(typeof payload.noteFr === "string"
+              ? { noteFr: payload.noteFr.trim().slice(0, 140) }
+              : {}),
+            ...(typeof payload.noteAr === "string"
+              ? { noteAr: payload.noteAr.trim().slice(0, 140) }
+              : {}),
+          };
+        }
+        snap.cmsSettings = {
+          ...snap.cmsSettings,
+          scheduleOverrides: currentOverrides,
+        };
+        appendAudit(snap, {
+          actorName: session.nameFr,
+          actorRole: session.role,
+          actionFr: `Mise à jour créneau planning public (${slotId})`,
+          actionAr: `تحديث موعد في الجدول العام للاستشارات (${slotId})`,
+          target: slotId,
+          severity: "info",
+        });
+        break;
+      }
+
       case "toggle_staff_active": {
         if (!perms.canManageUsers) {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
