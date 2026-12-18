@@ -12,19 +12,18 @@ import {
   MessageSquare,
   AudioLines,
   Calendar,
-  CalendarPlus,
   Phone,
   Loader2,
   ShieldCheck,
-  CheckCircle2,
   MessageCircle,
   MapPin,
   FileCheck2,
   ArrowUpRight,
-  Copy,
-  Check,
   Minimize2,
   Maximize2,
+  RotateCcw,
+  BookmarkCheck,
+  ArrowLeft,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -41,18 +40,29 @@ import {
 import {
   SECTION_LABELS,
   buildConfirmedBooking,
-  downloadBookingIcs,
   normalizeDayKey,
   normalizeSectionId,
   normalizeSpecialtyId,
   resolveDoctorMatch,
+  type ChatDoctorCardItem,
+  type ChatScheduleSlotItem,
   type ConciergeClientAction,
   type ConciergeSectionId,
   type ConfirmedAiBooking,
   type LiveBookingPatch,
 } from "@/lib/conciergeActions";
+import {
+  BookingConfirmationCard,
+  InlineDoctorCards,
+  InlineQuickBookingCard,
+  InlineScheduleCard,
+} from "./ChatActionCards";
 import { LbfMonogramSvg } from "./LbfLogo";
-import { APPLE_EASE, acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
+import {
+  APPLE_EASE,
+  acquireScrollLock,
+  releaseScrollLock,
+} from "./MotionPrimitives";
 
 const SAVED_BOOKINGS_KEY = "lbf-care-bookings-v1";
 
@@ -61,6 +71,7 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   actions?: ConciergeClientAction[];
+  suggestedReplies?: string[];
   suggestedSpecialtyId?: SpecialtyId;
   suggestedDoctorId?: string;
 }
@@ -79,15 +90,19 @@ interface VoiceDraftState {
   urgent?: boolean;
 }
 
-function saveBookingLocally(booking: ConfirmedAiBooking) {
+function loadSavedBookings(): ConfirmedAiBooking[] {
+  if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(SAVED_BOOKINGS_KEY);
-    const existing: ConfirmedAiBooking[] = raw ? JSON.parse(raw) : [];
-    const next = [
-      booking,
-      ...existing.filter((b) => b.reference !== booking.reference),
-    ].slice(0, 10);
-    window.localStorage.setItem(SAVED_BOOKINGS_KEY, JSON.stringify(next));
+    return raw ? (JSON.parse(raw) as ConfirmedAiBooking[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedBookings(list: ConfirmedAiBooking[]) {
+  try {
+    window.localStorage.setItem(SAVED_BOOKINGS_KEY, JSON.stringify(list));
   } catch {
     // Ignore storage quota errors
   }
@@ -217,149 +232,11 @@ function FormattedChatContent({
   );
 }
 
-function BookingConfirmationCard({
-  booking,
-  lang,
-  dark = false,
-}: {
-  booking: ConfirmedAiBooking;
-  lang: "fr" | "ar";
-  dark?: boolean;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopyRef = () => {
-    navigator.clipboard?.writeText(booking.reference).catch(() => {});
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  };
-
-  return (
-    <div
-      className={`mt-2.5 w-full rounded-2xl p-4 border space-y-3 ${
-        dark
-          ? "bg-white/8 border-champagne/30 text-ivory"
-          : "bg-white border-mineral/25 text-anthracite shadow-[0_6px_22px_rgba(27,31,38,0.06)]"
-      }`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-            dark
-              ? "bg-mineral/40 text-champagne border border-mineral/50"
-              : "bg-mineral-tint text-mineral border border-mineral/20"
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.7} />
-          <span>
-            {lang === "ar" ? "تم تسجيل الطلب" : "Demande enregistrée"}
-          </span>
-        </span>
-
-        <button
-          type="button"
-          onClick={handleCopyRef}
-          className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-            dark
-              ? "bg-white/8 border-white/15 text-champagne hover:bg-white/15"
-              : "bg-ivory border-taupe/25 text-anthracite hover:border-wood"
-          }`}
-          dir="ltr"
-        >
-          <span>{booking.reference}</span>
-          {copied ? (
-            <Check className="w-3 h-3 text-mineral" />
-          ) : (
-            <Copy className="w-3 h-3 opacity-65" />
-          )}
-        </button>
-      </div>
-
-      <div className="space-y-1 text-xs">
-        <p className="font-semibold text-sm">
-          {lang === "ar" ? booking.specialtyAr : booking.specialtyFr}
-        </p>
-        {booking.doctorName && (
-          <p
-            className={dark ? "text-champagne/90" : "text-wood-dark font-medium"}
-          >
-            {booking.doctorName}
-          </p>
-        )}
-        <div
-          className={`grid grid-cols-2 gap-x-3 gap-y-1 pt-1.5 text-[11px] ${
-            dark ? "text-ivory/80" : "text-ink-muted"
-          }`}
-        >
-          <span>
-            {lang === "ar" ? "المريض:" : "Patient :"} {booking.patientName}
-          </span>
-          <span dir="ltr" className="text-end font-medium">
-            {booking.patientPhone}
-          </span>
-          <span>
-            {lang === "ar" ? "اليوم:" : "Jour :"} {booking.preferredDay}
-          </span>
-          <span className="text-end">
-            {booking.timeSlot === "morning"
-              ? lang === "ar"
-                ? "صباحاً (08:00–12:30)"
-                : "Matin (08h00–12h30)"
-              : lang === "ar"
-              ? "مساءً (13:30–17:00)"
-              : "Après-midi (13h30–17h00)"}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5 pt-1">
-        <a
-          href={booking.whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-mineral hover:bg-mineral-dark text-white text-[11px] font-medium transition-colors"
-        >
-          <MessageCircle className="w-3.5 h-3.5" strokeWidth={1.6} />
-          <span>
-            {lang === "ar" ? "تأكيد عبر واتساب" : "Confirmer WhatsApp"}
-          </span>
-        </a>
-
-        <button
-          type="button"
-          onClick={() => downloadBookingIcs(booking)}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
-            dark
-              ? "bg-white/10 hover:bg-white/18 border-white/20 text-ivory"
-              : "bg-ivory hover:bg-ivory-warm border-taupe/25 text-anthracite"
-          }`}
-        >
-          <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.6} />
-          <span>{lang === "ar" ? "إضافة للتقويم" : "Calendrier (.ics)"}</span>
-        </button>
-
-        <a
-          href={HOSPITAL_INFO.phoneMobileHref}
-          dir="ltr"
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border transition-colors ${
-            dark
-              ? "bg-white/6 hover:bg-white/14 border-white/15 text-champagne"
-              : "bg-white hover:bg-ivory border-taupe/25 text-anthracite"
-          }`}
-        >
-          <Phone className="w-3 h-3" strokeWidth={1.6} />
-          <span>{HOSPITAL_INFO.phoneMobileDisplay}</span>
-        </a>
-      </div>
-    </div>
-  );
-}
-
 interface AiConciergeWidgetProps {
   open: boolean;
   initialTab?: "chat" | "voice";
   onClose: () => void;
-  onExpand: () => void;
+  onExpand: (targetTab: "chat" | "voice") => void;
   onBookWithDoctor: (
     specialtyId?: SpecialtyId,
     day?: DayKey,
@@ -403,6 +280,10 @@ export function AiConciergeWidget({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [savedBookings, setSavedBookings] = useState<ConfirmedAiBooking[]>([]);
+  const [showMyBookings, setShowMyBookings] = useState(false);
+  const [chatDocked, setChatDocked] = useState(false);
+  const [chatDockLabel, setChatDockLabel] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
   // Persistent LBF Care Voice Co-Pilot state (stays LIVE even when drawer docks into top Dynamic Pill!)
@@ -426,6 +307,29 @@ export function AiConciergeWidget({
     voiceState === "connecting" ||
     voiceState === "listening" ||
     voiceState === "speaking";
+
+  useEffect(() => {
+    setSavedBookings(loadSavedBookings());
+  }, []);
+
+  const recordConfirmedBooking = useCallback((booking: ConfirmedAiBooking) => {
+    setSavedBookings((prev) => {
+      const next = [
+        booking,
+        ...prev.filter((b) => b.reference !== booking.reference),
+      ].slice(0, 10);
+      persistSavedBookings(next);
+      return next;
+    });
+  }, []);
+
+  const removeSavedBooking = useCallback((reference: string) => {
+    setSavedBookings((prev) => {
+      const next = prev.filter((b) => b.reference !== reference);
+      persistSavedBookings(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -473,16 +377,21 @@ export function AiConciergeWidget({
   useEffect(() => {
     if (open && !prevOpenRef.current) {
       setTab(isVoiceActive ? "voice" : initialTab);
+      setChatDocked(false);
     }
     prevOpenRef.current = open;
   }, [initialTab, open, isVoiceActive]);
 
-  useEffect(() => {
-    const greeting =
-      lang === "ar"
-        ? "مرحباً بك في مساعد LBF الذكي. يمكنني حجز موعدك مباشرة من هنا، فتح تقويم الاستشارات أو نتائج التحاليل، توجيهك نحو الطبيب المناسب، أو الإجابة على أي استفسار حول مستشفى LBF تيبازة."
-        : "Bonjour et bienvenue sur LBF Care. Je peux réserver votre rendez-vous directement ici, ouvrir vos résultats d'analyses, consulter le planning ou vous orienter vers le bon spécialiste.";
+  const buildWelcomeGreeting = useCallback(
+    (targetLang: "fr" | "ar") =>
+      targetLang === "ar"
+        ? "مرحباً بك في مساعد LBF الذكي. يمكنني فتح بطاقة حجز سريعة داخل المحادثة، عرض أطبائنا وجدول الاستشارات بالصور والمواعيد، أو فتح نتائج تحاليلك بنقرة واحدة."
+        : "Bonjour et bienvenue sur LBF Care. Je peux réserver votre rendez-vous directement dans cette discussion, vous présenter nos spécialistes et le planning interactif, ou ouvrir vos résultats en un clic.",
+    []
+  );
 
+  useEffect(() => {
+    const greeting = buildWelcomeGreeting(lang);
     setMessages((prev) => {
       if (prev.length === 0) {
         return open
@@ -494,7 +403,7 @@ export function AiConciergeWidget({
       }
       return prev;
     });
-  }, [open, lang]);
+  }, [open, lang, buildWelcomeGreeting]);
 
   useEffect(() => {
     if (!open) return;
@@ -504,7 +413,18 @@ export function AiConciergeWidget({
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+  }, [messages, loading, showMyBookings]);
+
+  const resetChatConversation = () => {
+    setShowMyBookings(false);
+    setMessages([
+      {
+        id: "welcome",
+        role: "assistant",
+        content: buildWelcomeGreeting(lang),
+      },
+    ]);
+  };
 
   const stopVoiceSession = useCallback(() => {
     if (liveSessionRef.current) {
@@ -529,7 +449,6 @@ export function AiConciergeWidget({
     setVoiceActionLabel(null);
   }, []);
 
-  // Only clean up voice session on unmount — closing/docking drawer keeps live call ACTIVE!
   useEffect(() => {
     return () => {
       stopVoiceSession();
@@ -546,17 +465,61 @@ export function AiConciergeWidget({
     };
   }, [open, onClose]);
 
+  // Spawn an inline pre-filled Quick-Reserve widget directly in the chat thread
+  const spawnInlineBookingWidget = useCallback(
+    (opts: {
+      specialtyId?: SpecialtyId;
+      day?: DayKey;
+      doctorId?: string;
+      doctorName?: string;
+      note?: string;
+    }) => {
+      const specName = opts.specialtyId
+        ? lang === "ar"
+          ? SPECIALTIES[opts.specialtyId].name.ar
+          : SPECIALTIES[opts.specialtyId].name.fr
+        : "";
+      setShowMyBookings(false);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `inline-bk-${Date.now()}`,
+          role: "assistant",
+          content:
+            lang === "ar"
+              ? `جهّزت لك بطاقة الحجز السريع${specName ? ` لقسم ${specName}` : ""}${opts.doctorName ? ` (${opts.doctorName})` : ""}. أكمل اسمك ورقمك لتأكيد الموعد فوراً:`
+              : `Voici votre carte de réservation rapide${specName ? ` pour ${specName}` : ""}${opts.doctorName ? ` (${opts.doctorName})` : ""}. Complétez simplement votre nom et numéro :`,
+          actions: [
+            {
+              type: "inline_booking_widget",
+              specialtyId: opts.specialtyId,
+              day: opts.day,
+              doctorId: opts.doctorId,
+              doctorName: opts.doctorName,
+              note: opts.note,
+            },
+          ],
+        },
+      ]);
+    },
+    [lang]
+  );
+
   const executeClientAction = useCallback(
     (action: ConciergeClientAction, fromAuto = false) => {
       switch (action.type) {
         case "booking_confirmed":
-          saveBookingLocally(action.booking);
+          recordConfirmedBooking(action.booking);
           break;
         case "switch_language":
           setLang(action.targetLang);
           break;
         case "open_booking_modal":
           if (!fromAuto || action.autoExecute) {
+            setChatDockLabel(
+              lang === "ar" ? "العودة للمحادثة" : "Reprendre la discussion"
+            );
+            setChatDocked(true);
             onClose();
             window.setTimeout(() => {
               onBookWithDoctor(
@@ -570,12 +533,25 @@ export function AiConciergeWidget({
           break;
         case "open_patient_portal":
           if (!fromAuto || action.autoExecute) {
+            setChatDockLabel(
+              lang === "ar" ? "العودة للمحادثة" : "Reprendre la discussion"
+            );
+            setChatDocked(true);
             onClose();
-            window.setTimeout(() => onOpenPortal(false), 120);
+            window.setTimeout(
+              () => onOpenPortal(Boolean(action.autoDemoUnlock)),
+              120
+            );
           }
           break;
         case "navigate_to_section":
           if (!fromAuto || action.autoExecute) {
+            setChatDockLabel(
+              lang === "ar"
+                ? SECTION_LABELS[action.sectionId].ar
+                : SECTION_LABELS[action.sectionId].fr
+            );
+            setChatDocked(true);
             onNavigateSection(action.sectionId);
           }
           break;
@@ -583,11 +559,18 @@ export function AiConciergeWidget({
           break;
       }
     },
-    [onBookWithDoctor, onClose, onNavigateSection, onOpenPortal, setLang]
+    [
+      lang,
+      onBookWithDoctor,
+      onClose,
+      onNavigateSection,
+      onOpenPortal,
+      recordConfirmedBooking,
+      setLang,
+    ]
   );
 
-  // Persistent Live Voice Co-Pilot Tool Handler:
-  // Docks drawer smoothly into the floating Dynamic Pill WITHOUT ever disconnecting voice!
+  // Persistent Live Voice Co-Pilot Tool Handler
   const handleVoiceToolCall = useCallback(
     (call: LiveToolCall): Record<string, unknown> => {
       const args = call.args || {};
@@ -663,7 +646,6 @@ export function AiConciergeWidget({
           hasCoreDetails &&
           (call.name === "create_appointment" || Boolean(args.confirmNow));
 
-        // Minimize drawer into the Dynamic Voice Pill so the patient watches the modal live!
         onClose();
 
         if (shouldConfirm) {
@@ -677,7 +659,7 @@ export function AiConciergeWidget({
             notes: merged.notes,
             isUrgent: merged.urgent,
           });
-          saveBookingLocally(booking);
+          recordConfirmedBooking(booking);
           setVoiceBooking(booking);
           setVoiceActionLabel(
             lang === "ar"
@@ -713,9 +695,10 @@ export function AiConciergeWidget({
           };
         }
 
-        // Smart step progression so the patient sees the exact fields being filled
         const targetStep: 1 | 2 | 3 =
-          merged.patientName || merged.patientPhone || (merged.specialtyId && (merged.day || merged.period))
+          merged.patientName ||
+          merged.patientPhone ||
+          (merged.specialtyId && (merged.day || merged.period))
             ? 3
             : merged.specialtyId
             ? 2
@@ -826,6 +809,7 @@ export function AiConciergeWidget({
       onLiveBookingPatch,
       onNavigateSection,
       onOpenPortal,
+      recordConfirmedBooking,
       setLang,
     ]
   );
@@ -834,20 +818,22 @@ export function AiConciergeWidget({
     lang === "ar"
       ? [
           "أريد حجز موعد الآن",
-          "متى تُجرى استشارة أمراض الدم؟",
-          "افتح فضاء نتائج التحاليل",
-          "أريد معلومات عن مركز PMA",
+          "جدول استشارات يوم الخميس",
+          "من هو طبيب التنظير الهضمي؟",
+          "افتح نموذج نتائج التحاليل التجريبي",
         ]
       : [
           "Je souhaite réserver un rendez-vous",
-          "Quand a lieu l'hématologie ?",
-          "Ouvrir mes résultats d'analyses",
-          "Parcours Centre PMA & Équipe",
+          "Voir le planning du jeudi",
+          "Qui réalise la coloscopie ?",
+          "Ouvrir l'aperçu démo des résultats",
         ];
 
   const sendChatMessage = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
+
+    setShowMyBookings(false);
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -875,11 +861,15 @@ export function AiConciergeWidget({
       const data = (await res.json()) as {
         reply?: string;
         actions?: ConciergeClientAction[];
+        suggestedReplies?: string[];
         suggestedSpecialtyId?: SpecialtyId;
         suggestedDoctorId?: string;
       };
 
       const actions = Array.isArray(data.actions) ? data.actions : [];
+      const suggestedReplies = Array.isArray(data.suggestedReplies)
+        ? data.suggestedReplies
+        : [];
 
       setMessages((prev) => [
         ...prev,
@@ -892,6 +882,7 @@ export function AiConciergeWidget({
               ? "للتواصل المباشر مع الاستقبال: 0550 87 42 42."
               : "Notre accueil vous répond directement au 0550 87 42 42."),
           actions,
+          suggestedReplies,
           suggestedSpecialtyId: data.suggestedSpecialtyId,
           suggestedDoctorId: data.suggestedDoctorId,
         },
@@ -1028,11 +1019,11 @@ export function AiConciergeWidget({
     setVoiceStatusNote(null);
     setVoiceBooking(null);
     setVoiceActionLabel(null);
+    setChatDocked(false);
     voiceDraftRef.current = {};
     setVoiceState("connecting");
     activeVoiceTurnClosedRef.current = true;
 
-    // Synchronously unlock AudioContext inside user tap gesture (critical for iOS Safari & Android Chrome)
     const AudioCtx =
       typeof window !== "undefined"
         ? window.AudioContext ||
@@ -1177,8 +1168,7 @@ export function AiConciergeWidget({
 
   return (
     <>
-      {/* FLOATING DYNAMIC VOICE PILL (Apple Dynamic-Island-style Co-Pilot):
-          Stays LIVE above every modal and page section so voice NEVER drops! */}
+      {/* 1. FLOATING DYNAMIC VOICE PILL (Active Voice Co-Pilot stays LIVE above modals) */}
       <AnimatePresence>
         {!open && isVoiceActive && (
           <motion.div
@@ -1189,10 +1179,9 @@ export function AiConciergeWidget({
             className="fixed top-3 inset-x-0 z-[80] flex justify-center px-3 pointer-events-none"
           >
             <div className="pointer-events-auto flex items-center gap-2.5 sm:gap-3 ps-2.5 pe-2 py-2 rounded-full bg-anthracite/95 backdrop-blur-xl text-ivory border border-champagne/28 shadow-[0_14px_40px_rgba(14,17,22,0.48)] max-w-[min(94vw,440px)]">
-              {/* Clickable Live Status & Living Acoustic Orb -> Expands full drawer */}
               <button
                 type="button"
-                onClick={onExpand}
+                onClick={() => onExpand("voice")}
                 className="flex items-center gap-2.5 min-w-0 text-start cursor-pointer group"
                 aria-label={
                   lang === "ar"
@@ -1208,9 +1197,7 @@ export function AiConciergeWidget({
                     }}
                     transition={{ duration: 0.14 }}
                     className={`absolute inset-0 rounded-full blur-sm ${
-                      voiceState === "speaking"
-                        ? "bg-wood"
-                        : "bg-mineral"
+                      voiceState === "speaking" ? "bg-wood" : "bg-mineral"
                     }`}
                   />
                   <span
@@ -1262,7 +1249,6 @@ export function AiConciergeWidget({
                 </div>
               </button>
 
-              {/* Pill Micro-Controls: Mute | Expand | Hang Up */}
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -1283,7 +1269,7 @@ export function AiConciergeWidget({
 
                 <button
                   type="button"
-                  onClick={onExpand}
+                  onClick={() => onExpand("voice")}
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-ivory flex items-center justify-center transition-colors cursor-pointer"
                   aria-label={lang === "ar" ? "توسيع" : "Agrandir"}
                 >
@@ -1304,7 +1290,55 @@ export function AiConciergeWidget({
         )}
       </AnimatePresence>
 
-      {/* FULL CONCIERGE DRAWER */}
+      {/* 2. DOCKED CHAT RETURN PILL (Appears when Chat navigates to a section/modal so user can return in 1 tap!) */}
+      <AnimatePresence>
+        {!open && !isVoiceActive && chatDocked && (
+          <motion.div
+            initial={{ opacity: 0, y: -24, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.94 }}
+            transition={{ duration: 0.24, ease: APPLE_EASE }}
+            className="fixed top-3 inset-x-0 z-[75] flex justify-center px-3 pointer-events-none"
+          >
+            <div className="pointer-events-auto flex items-center gap-2 ps-3 pe-2 py-1.5 rounded-full bg-anthracite/94 backdrop-blur-xl text-ivory border border-champagne/25 shadow-[0_12px_34px_rgba(14,17,22,0.38)]">
+              <button
+                type="button"
+                onClick={() => {
+                  setChatDocked(false);
+                  onExpand("chat");
+                }}
+                className="flex items-center gap-2 text-xs font-medium cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-full bg-wood/25 border border-wood/45 flex items-center justify-center">
+                  <MessageSquare
+                    className="w-3 h-3 text-champagne"
+                    strokeWidth={1.6}
+                  />
+                </span>
+                <span className="text-champagne font-semibold">LBF Care</span>
+                <span className="text-ivory/80 text-[11px] max-w-[160px] truncate">
+                  •{" "}
+                  {chatDockLabel ||
+                    (lang === "ar"
+                      ? "العودة للمحادثة"
+                      : "Reprendre la discussion")}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setChatDocked(false)}
+                className="w-7 h-7 rounded-full hover:bg-white/15 text-ivory/75 hover:text-ivory flex items-center justify-center cursor-pointer transition-colors"
+                aria-label={lang === "ar" ? "إخفاء" : "Fermer"}
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={1.6} />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 3. FULL CONCIERGE DRAWER */}
       <AnimatePresence>
         {open && (
           <div
@@ -1334,26 +1368,26 @@ export function AiConciergeWidget({
             >
               {/* Header */}
               <div className="px-5 py-4 bg-anthracite text-ivory border-b border-white/10 space-y-3.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="w-10 h-10 rounded-xl bg-white/8 border border-white/15 flex items-center justify-center">
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-xl bg-white/8 border border-white/15 flex items-center justify-center shrink-0">
                       <LbfMonogramSvg className="w-5 h-5" color="#DDD0C3" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="heading-sans text-sm font-semibold text-ivory flex items-center gap-1.5">
-                        <span>
+                        <span className="truncate">
                           {lang === "ar" ? "مساعد LBF الذكي" : "LBF Care"}
                         </span>
                         <Sparkles
-                          className="w-3.5 h-3.5 text-wood"
+                          className="w-3.5 h-3.5 text-wood shrink-0"
                           strokeWidth={1.5}
                         />
                       </h2>
-                      <p className="text-[11px] text-champagne/88">
+                      <p className="text-[11px] text-champagne/88 truncate">
                         {tab === "chat"
                           ? lang === "ar"
-                            ? "حجز، توجيه ونتائج • متاح 24/24"
-                            : "Réservation, Orientation & Accueil • 24h/24"
+                            ? "حجز فوري، أطباء ونتائج • 24/24"
+                            : "Réservation Express, Médecins & Accueil"
                           : isVoiceActive
                           ? lang === "ar"
                             ? "الاتصال مستمر حتى عند التصفح والحجز"
@@ -1365,7 +1399,45 @@ export function AiConciergeWidget({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {tab === "chat" && savedBookings.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowMyBookings((p) => !p)}
+                        className={`h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                          showMyBookings
+                            ? "bg-mineral border-[#7AB3B8]/50 text-white"
+                            : "bg-white/10 hover:bg-white/18 border-white/15 text-champagne"
+                        }`}
+                      >
+                        <BookmarkCheck
+                          className="w-3.5 h-3.5"
+                          strokeWidth={1.6}
+                        />
+                        <span>
+                          {lang === "ar"
+                            ? `حجوزاتي (${savedBookings.length})`
+                            : `RDV (${savedBookings.length})`}
+                        </span>
+                      </button>
+                    )}
+
+                    {tab === "chat" && messages.length > 2 && !showMyBookings && (
+                      <button
+                        type="button"
+                        onClick={resetChatConversation}
+                        title={
+                          lang === "ar" ? "محادثة جديدة" : "Nouvelle discussion"
+                        }
+                        className="w-8 h-8 rounded-full bg-white/8 hover:bg-white/18 text-ivory/80 hover:text-ivory flex items-center justify-center cursor-pointer transition-colors"
+                        aria-label={
+                          lang === "ar" ? "محادثة جديدة" : "Nouvelle discussion"
+                        }
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      </button>
+                    )}
+
                     {isVoiceActive && (
                       <button
                         type="button"
@@ -1375,7 +1447,7 @@ export function AiConciergeWidget({
                             ? "تصغير مع إبقاء الاتصال"
                             : "Réduire en gardant l'appel"
                         }
-                        className="h-9 px-2.5 rounded-full bg-mineral/45 hover:bg-mineral/65 border border-[#7AB3B8]/40 text-ivory text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        className="h-8 px-2.5 rounded-full bg-mineral/45 hover:bg-mineral/65 border border-[#7AB3B8]/40 text-ivory text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <Minimize2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                         <span className="hidden sm:inline">
@@ -1387,7 +1459,7 @@ export function AiConciergeWidget({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-ivory flex items-center justify-center cursor-pointer transition-colors"
+                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-ivory flex items-center justify-center cursor-pointer transition-colors"
                       aria-label={lang === "ar" ? "إغلاق" : "Fermer"}
                     >
                       <X className="w-4 h-4" strokeWidth={1.5} />
@@ -1416,7 +1488,10 @@ export function AiConciergeWidget({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTab("voice")}
+                    onClick={() => {
+                      setShowMyBookings(false);
+                      setTab("voice");
+                    }}
                     className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full transition-colors cursor-pointer ${
                       tab === "voice"
                         ? "bg-wood text-white"
@@ -1431,301 +1506,483 @@ export function AiConciergeWidget({
                 </div>
               </div>
 
-              {/* TAB 1: LBF Care Chat */}
+              {/* TAB 1: LBF Care Generative-UI Chat */}
               {tab === "chat" ? (
-                <>
-                  <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4">
-                    <div className="px-3.5 py-2.5 rounded-xl bg-white border border-taupe/20 text-[11px] text-ink-muted flex items-start gap-2">
-                      <ShieldCheck
-                        className="w-3.5 h-3.5 text-mineral shrink-0 mt-0.5"
-                        strokeWidth={1.5}
-                      />
-                      <span>
+                showMyBookings ? (
+                  /* SAVED BOOKINGS TRAY (Mes RDV / حجوزاتي) */
+                  <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2 pb-1 border-b border-taupe/20">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-taupe-dark">
                         {lang === "ar"
-                          ? "مساعد حجز وتوجيه طبي — في الحالات الاستعجالية القصوى اتصل فوراً بـ 0550 87 42 42."
-                          : "Conciergerie, orientation & rendez-vous — En cas d'urgence vitale, appelez le 0550 87 42 42."}
-                      </span>
+                          ? "حجوزاتي المسجّلة"
+                          : "Mes demandes enregistrées"}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowMyBookings(false)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-mineral hover:text-wood-dark cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                        <span>
+                          {lang === "ar" ? "العودة للمحادثة" : "Retour au chat"}
+                        </span>
+                      </button>
                     </div>
 
-                    {messages.map((msg) => {
-                      const msgActions = msg.actions || [];
-                      const hasExplicitBookingAction = msgActions.some(
-                        (a) =>
-                          a.type === "booking_confirmed" ||
-                          a.type === "open_booking_modal"
-                      );
+                    {savedBookings.length === 0 ? (
+                      <p className="text-xs text-ink-muted py-6 text-center">
+                        {lang === "ar"
+                          ? "لا توجد حجوزات محفوظة حالياً."
+                          : "Aucune demande de rendez-vous enregistrée."}
+                      </p>
+                    ) : (
+                      savedBookings.map((bk) => (
+                        <BookingConfirmationCard
+                          key={bk.reference}
+                          booking={bk}
+                          lang={lang}
+                          onDelete={() => removeSavedBooking(bk.reference)}
+                        />
+                      ))
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4">
+                      <div className="px-3.5 py-2.5 rounded-xl bg-white border border-taupe/20 text-[11px] text-ink-muted flex items-start gap-2">
+                        <ShieldCheck
+                          className="w-3.5 h-3.5 text-mineral shrink-0 mt-0.5"
+                          strokeWidth={1.5}
+                        />
+                        <span>
+                          {lang === "ar"
+                            ? "حجز مباشر، أطباء ونتائج — للاستعجالات القصوى 24/24 اتصل بـ 0550 87 42 42."
+                            : "Réservation express, médecins & résultats — Urgences vitales 24/24h : 0550 87 42 42."}
+                        </span>
+                      </div>
 
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`flex flex-col ${
-                            msg.role === "user" ? "items-end" : "items-start"
-                          }`}
-                        >
+                      {messages.map((msg, msgIdx) => {
+                        const isLastAssistant =
+                          msg.role === "assistant" &&
+                          msgIdx === messages.length - 1;
+                        const msgActions = msg.actions || [];
+                        const hasRichBookingCard = msgActions.some(
+                          (a) =>
+                            a.type === "booking_confirmed" ||
+                            a.type === "inline_booking_widget" ||
+                            a.type === "open_booking_modal" ||
+                            a.type === "doctor_cards" ||
+                            a.type === "schedule_card"
+                        );
+
+                        return (
                           <div
-                            className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
-                              msg.role === "user"
-                                ? "bg-anthracite text-ivory rounded-be-sm"
-                                : "bg-white text-anthracite border border-taupe/20 rounded-bs-sm shadow-[0_2px_10px_rgba(27,31,38,0.03)]"
+                            key={msg.id}
+                            className={`flex flex-col ${
+                              msg.role === "user" ? "items-end" : "items-start"
                             }`}
                           >
-                            <FormattedChatContent
-                              content={msg.content}
-                              isUser={msg.role === "user"}
-                            />
-                          </div>
+                            <div
+                              className={`max-w-[92%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
+                                msg.role === "user"
+                                  ? "bg-anthracite text-ivory rounded-be-sm"
+                                  : "bg-white text-anthracite border border-taupe/20 rounded-bs-sm shadow-[0_2px_10px_rgba(27,31,38,0.03)]"
+                              }`}
+                            >
+                              <FormattedChatContent
+                                content={msg.content}
+                                isUser={msg.role === "user"}
+                              />
+                            </div>
 
-                          {/* Confirmed Booking Card(s) created directly by LBF Care */}
-                          {msg.role === "assistant" &&
-                            msgActions
-                              .filter((a) => a.type === "booking_confirmed")
-                              .map((act) =>
-                                act.type === "booking_confirmed" ? (
-                                  <BookingConfirmationCard
-                                    key={act.booking.reference}
-                                    booking={act.booking}
-                                    lang={lang}
-                                  />
-                                ) : null
-                              )}
-
-                          {/* Interactive Action Pills */}
-                          {msg.role === "assistant" &&
-                            (msgActions.some(
-                              (a) =>
-                                a.type !== "booking_confirmed" &&
-                                a.type !== "switch_language"
-                            ) ||
-                              (!hasExplicitBookingAction &&
-                                msg.suggestedSpecialtyId)) && (
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {msgActions.map((act, idx) => {
-                                  if (act.type === "open_booking_modal") {
-                                    return (
-                                      <button
-                                        key={`act-${idx}`}
-                                        type="button"
-                                        onClick={() => executeClientAction(act)}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood text-white hover:bg-wood-dark text-[11px] font-medium transition-colors cursor-pointer"
-                                      >
-                                        <Calendar
-                                          className="w-3.5 h-3.5"
-                                          strokeWidth={1.6}
-                                        />
-                                        <span>
-                                          {lang === "ar"
-                                            ? act.labelAr
-                                            : act.labelFr}
-                                        </span>
-                                      </button>
-                                    );
-                                  }
-                                  if (act.type === "open_patient_portal") {
-                                    return (
-                                      <button
-                                        key={`act-${idx}`}
-                                        type="button"
-                                        onClick={() => executeClientAction(act)}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-mineral text-white hover:bg-mineral-dark text-[11px] font-medium transition-colors cursor-pointer"
-                                      >
-                                        <FileCheck2
-                                          className="w-3.5 h-3.5"
-                                          strokeWidth={1.6}
-                                        />
-                                        <span>
-                                          {lang === "ar"
-                                            ? act.labelAr
-                                            : act.labelFr}
-                                        </span>
-                                      </button>
-                                    );
-                                  }
-                                  if (act.type === "navigate_to_section") {
-                                    return (
-                                      <button
-                                        key={`act-${idx}`}
-                                        type="button"
-                                        onClick={() => executeClientAction(act)}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory text-anthracite border border-taupe/25 text-[11px] font-medium transition-colors cursor-pointer"
-                                      >
-                                        <ArrowUpRight
-                                          className="w-3.5 h-3.5"
-                                          strokeWidth={1.6}
-                                        />
-                                        <span>
-                                          {lang === "ar"
-                                            ? act.labelAr
-                                            : act.labelFr}
-                                        </span>
-                                      </button>
-                                    );
-                                  }
-                                  if (act.type === "quick_contact") {
-                                    const isExternal =
-                                      act.channel === "maps" ||
-                                      act.channel === "whatsapp";
-                                    return (
-                                      <a
-                                        key={`act-${idx}`}
-                                        href={act.href}
-                                        target={
-                                          isExternal ? "_blank" : undefined
-                                        }
-                                        rel={
-                                          isExternal
-                                            ? "noopener noreferrer"
-                                            : undefined
-                                        }
-                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
-                                          act.channel === "whatsapp"
-                                            ? "bg-mineral text-white hover:bg-mineral-dark"
-                                            : act.channel === "call_mobile"
-                                            ? "bg-anthracite text-ivory hover:bg-anthracite-soft"
-                                            : "bg-white text-anthracite border border-taupe/25 hover:border-wood"
-                                        }`}
-                                      >
-                                        {act.channel === "maps" ? (
-                                          <MapPin
-                                            className="w-3.5 h-3.5"
-                                            strokeWidth={1.6}
-                                          />
-                                        ) : act.channel === "whatsapp" ? (
-                                          <MessageCircle
-                                            className="w-3.5 h-3.5"
-                                            strokeWidth={1.6}
-                                          />
-                                        ) : (
-                                          <Phone
-                                            className="w-3 h-3"
-                                            strokeWidth={1.6}
-                                          />
-                                        )}
-                                        <span>
-                                          {lang === "ar"
-                                            ? act.labelAr
-                                            : act.labelFr}
-                                        </span>
-                                      </a>
-                                    );
-                                  }
-                                  return null;
-                                })}
-
-                                {!hasExplicitBookingAction &&
-                                  msg.suggestedSpecialtyId && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
+                            {/* GENERATIVE UI CARDS INSIDE CHAT BUBBLE */}
+                            {msg.role === "assistant" &&
+                              msgActions.map((act, idx) => {
+                                if (act.type === "inline_booking_widget") {
+                                  return (
+                                    <InlineQuickBookingCard
+                                      key={`ibk-${msg.id}-${idx}`}
+                                      lang={lang}
+                                      initialSpecialtyId={act.specialtyId}
+                                      initialDay={act.day}
+                                      initialTimeSlot={act.timeSlot}
+                                      doctorName={act.doctorName}
+                                      note={act.note}
+                                      onConfirmed={(bk) => {
+                                        recordConfirmedBooking(bk);
+                                      }}
+                                      onOpenFullCalendar={(spec, d, n) => {
+                                        setChatDockLabel(
+                                          lang === "ar"
+                                            ? "العودة للمحادثة"
+                                            : "Reprendre la discussion"
+                                        );
+                                        setChatDocked(true);
                                         onClose();
-                                        onBookWithDoctor(
-                                          msg.suggestedSpecialtyId!,
-                                          undefined,
-                                          msg.suggestedDoctorId
+                                        window.setTimeout(
+                                          () =>
+                                            onBookWithDoctor(
+                                              spec,
+                                              d,
+                                              act.doctorId,
+                                              n
+                                            ),
+                                          120
                                         );
                                       }}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood/15 hover:bg-wood text-wood-dark hover:text-white border border-wood/30 text-[11px] font-medium transition-colors cursor-pointer"
+                                    />
+                                  );
+                                }
+
+                                if (act.type === "booking_confirmed") {
+                                  return (
+                                    <BookingConfirmationCard
+                                      key={act.booking.reference}
+                                      booking={act.booking}
+                                      lang={lang}
+                                    />
+                                  );
+                                }
+
+                                if (act.type === "schedule_card") {
+                                  return (
+                                    <InlineScheduleCard
+                                      key={`sch-${msg.id}-${idx}`}
+                                      lang={lang}
+                                      titleFr={act.titleFr}
+                                      titleAr={act.titleAr}
+                                      slots={act.slots}
+                                      onSelectSlot={(
+                                        slot: ChatScheduleSlotItem
+                                      ) => {
+                                        spawnInlineBookingWidget({
+                                          specialtyId: slot.specialtyId,
+                                          day: slot.day,
+                                        });
+                                      }}
+                                      onViewFullPlanning={() => {
+                                        setChatDockLabel(
+                                          lang === "ar"
+                                            ? SECTION_LABELS.planning.ar
+                                            : SECTION_LABELS.planning.fr
+                                        );
+                                        setChatDocked(true);
+                                        onNavigateSection("planning");
+                                      }}
+                                    />
+                                  );
+                                }
+
+                                if (act.type === "doctor_cards") {
+                                  return (
+                                    <InlineDoctorCards
+                                      key={`doc-${msg.id}-${idx}`}
+                                      lang={lang}
+                                      doctors={act.doctors}
+                                      onBookDoctor={(
+                                        doc: ChatDoctorCardItem
+                                      ) => {
+                                        spawnInlineBookingWidget({
+                                          specialtyId: doc.specialtyId,
+                                          doctorId: doc.id,
+                                          doctorName:
+                                            lang === "ar"
+                                              ? doc.nameAr
+                                              : doc.nameFr,
+                                        });
+                                      }}
+                                    />
+                                  );
+                                }
+
+                                return null;
+                              })}
+
+                            {/* Interactive Action Pills */}
+                            {msg.role === "assistant" &&
+                              (msgActions.some(
+                                (a) =>
+                                  a.type === "open_booking_modal" ||
+                                  a.type === "open_patient_portal" ||
+                                  a.type === "navigate_to_section" ||
+                                  a.type === "quick_contact"
+                              ) ||
+                                (!hasRichBookingCard &&
+                                  msg.suggestedSpecialtyId)) && (
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {msgActions.map((act, idx) => {
+                                    if (act.type === "open_booking_modal") {
+                                      return (
+                                        <button
+                                          key={`act-${idx}`}
+                                          type="button"
+                                          onClick={() =>
+                                            executeClientAction(act)
+                                          }
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood text-white hover:bg-wood-dark text-[11px] font-medium transition-colors cursor-pointer"
+                                        >
+                                          <Calendar
+                                            className="w-3.5 h-3.5"
+                                            strokeWidth={1.6}
+                                          />
+                                          <span>
+                                            {lang === "ar"
+                                              ? act.labelAr
+                                              : act.labelFr}
+                                          </span>
+                                        </button>
+                                      );
+                                    }
+                                    if (act.type === "open_patient_portal") {
+                                      return (
+                                        <button
+                                          key={`act-${idx}`}
+                                          type="button"
+                                          onClick={() =>
+                                            executeClientAction(act)
+                                          }
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-mineral text-white hover:bg-mineral-dark text-[11px] font-medium transition-colors cursor-pointer"
+                                        >
+                                          <FileCheck2
+                                            className="w-3.5 h-3.5"
+                                            strokeWidth={1.6}
+                                          />
+                                          <span>
+                                            {lang === "ar"
+                                              ? act.labelAr
+                                              : act.labelFr}
+                                          </span>
+                                        </button>
+                                      );
+                                    }
+                                    if (act.type === "navigate_to_section") {
+                                      return (
+                                        <button
+                                          key={`act-${idx}`}
+                                          type="button"
+                                          onClick={() =>
+                                            executeClientAction(act)
+                                          }
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory text-anthracite border border-taupe/25 text-[11px] font-medium transition-colors cursor-pointer"
+                                        >
+                                          <ArrowUpRight
+                                            className="w-3.5 h-3.5"
+                                            strokeWidth={1.6}
+                                          />
+                                          <span>
+                                            {lang === "ar"
+                                              ? act.labelAr
+                                              : act.labelFr}
+                                          </span>
+                                        </button>
+                                      );
+                                    }
+                                    if (act.type === "quick_contact") {
+                                      const isExternal =
+                                        act.channel === "maps" ||
+                                        act.channel === "whatsapp";
+                                      return (
+                                        <a
+                                          key={`act-${idx}`}
+                                          href={act.href}
+                                          target={
+                                            isExternal ? "_blank" : undefined
+                                          }
+                                          rel={
+                                            isExternal
+                                              ? "noopener noreferrer"
+                                              : undefined
+                                          }
+                                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
+                                            act.channel === "whatsapp"
+                                              ? "bg-mineral text-white hover:bg-mineral-dark"
+                                              : act.channel === "call_mobile"
+                                              ? "bg-anthracite text-ivory hover:bg-anthracite-soft"
+                                              : "bg-white text-anthracite border border-taupe/25 hover:border-wood"
+                                          }`}
+                                        >
+                                          {act.channel === "maps" ? (
+                                            <MapPin
+                                              className="w-3.5 h-3.5"
+                                              strokeWidth={1.6}
+                                            />
+                                          ) : act.channel === "whatsapp" ? (
+                                            <MessageCircle
+                                              className="w-3.5 h-3.5"
+                                              strokeWidth={1.6}
+                                            />
+                                          ) : (
+                                            <Phone
+                                              className="w-3 h-3"
+                                              strokeWidth={1.6}
+                                            />
+                                          )}
+                                          <span>
+                                            {lang === "ar"
+                                              ? act.labelAr
+                                              : act.labelFr}
+                                          </span>
+                                        </a>
+                                      );
+                                    }
+                                    return null;
+                                  })}
+
+                                  {!hasRichBookingCard &&
+                                    msg.suggestedSpecialtyId && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          spawnInlineBookingWidget({
+                                            specialtyId:
+                                              msg.suggestedSpecialtyId!,
+                                            doctorId: msg.suggestedDoctorId,
+                                          })
+                                        }
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood/15 hover:bg-wood text-wood-dark hover:text-white border border-wood/30 text-[11px] font-medium transition-colors cursor-pointer"
+                                      >
+                                        <Calendar
+                                          className="w-3 h-3"
+                                          strokeWidth={1.5}
+                                        />
+                                        <span>
+                                          {lang === "ar"
+                                            ? "حجز سريع في هذا القسم"
+                                            : "Réservation express"}
+                                        </span>
+                                      </button>
+                                    )}
+
+                                  {msg.suggestedSpecialtyId === "urgences" && (
+                                    <a
+                                      href={HOSPITAL_INFO.phoneMobileHref}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emergency text-white text-[11px] font-medium"
+                                      dir="ltr"
                                     >
-                                      <Calendar
+                                      <Phone
                                         className="w-3 h-3"
                                         strokeWidth={1.5}
                                       />
                                       <span>
-                                        {lang === "ar"
-                                          ? "حجز موعد في هذا القسم"
-                                          : "Réserver dans ce service"}
+                                        {HOSPITAL_INFO.phoneMobileDisplay}
                                       </span>
-                                    </button>
+                                    </a>
                                   )}
+                                </div>
+                              )}
 
-                                {msg.suggestedSpecialtyId === "urgences" && (
-                                  <a
-                                    href={HOSPITAL_INFO.phoneMobileHref}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emergency text-white text-[11px] font-medium"
-                                    dir="ltr"
-                                  >
-                                    <Phone
-                                      className="w-3 h-3"
-                                      strokeWidth={1.5}
-                                    />
-                                    <span>
-                                      {HOSPITAL_INFO.phoneMobileDisplay}
-                                    </span>
-                                  </a>
-                                )}
-                              </div>
-                            )}
+                            {/* SMART CONTEXTUAL FOLLOW-UP CHIPS (on latest reply only) */}
+                            {isLastAssistant &&
+                              !loading &&
+                              msg.suggestedReplies &&
+                              msg.suggestedReplies.length > 0 && (
+                                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                  {msg.suggestedReplies.map((chip) => (
+                                    <button
+                                      key={chip}
+                                      type="button"
+                                      onClick={() => sendChatMessage(chip)}
+                                      className="px-3 py-1 rounded-full bg-ivory-warm hover:bg-anthracite hover:text-ivory border border-taupe/25 text-[11px] text-anthracite transition-colors cursor-pointer text-start"
+                                    >
+                                      {chip}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                          </div>
+                        );
+                      })}
+
+                      {loading && (
+                        <div className="flex items-center gap-2 text-xs text-taupe-dark px-2">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-wood-dark" />
+                          <span>
+                            {lang === "ar"
+                              ? "جاري التنفيذ والإجابة..."
+                              : "Traitement en cours..."}
+                          </span>
                         </div>
-                      );
-                    })}
+                      )}
 
-                    {loading && (
-                      <div className="flex items-center gap-2 text-xs text-taupe-dark px-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-wood-dark" />
-                        <span>
-                          {lang === "ar"
-                            ? "جاري التنفيذ والإجابة..."
-                            : "Traitement en cours..."}
-                        </span>
-                      </div>
-                    )}
-
-                    {messages.length <= 2 && !loading && (
-                      <div className="pt-2 space-y-2">
-                        <p className="text-[11px] font-medium text-taupe-dark">
-                          {lang === "ar"
-                            ? "طلبات سريعة :"
-                            : "Actions rapides :"}
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {quickPrompts.map((prompt) => (
-                            <button
-                              key={prompt}
-                              type="button"
-                              onClick={() => sendChatMessage(prompt)}
-                              className="px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory border border-taupe/25 text-xs text-anthracite transition-colors cursor-pointer text-start"
-                            >
-                              {prompt}
-                            </button>
-                          ))}
+                      {messages.length <= 1 && !loading && (
+                        <div className="pt-1 space-y-2">
+                          <p className="text-[11px] font-medium text-taupe-dark">
+                            {lang === "ar"
+                              ? "ابدأ بنقرة واحدة :"
+                              : "Actions instantanées :"}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {quickPrompts.map((prompt) => (
+                              <button
+                                key={prompt}
+                                type="button"
+                                onClick={() => sendChatMessage(prompt)}
+                                className="px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory border border-taupe/25 text-xs text-anthracite transition-colors cursor-pointer text-start"
+                              >
+                                {prompt}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    <div ref={scrollEndRef} />
-                  </div>
+                      <div ref={scrollEndRef} />
+                    </div>
 
-                  {/* Chat Composer */}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      sendChatMessage(input);
-                    }}
-                    className="p-4 bg-white border-t border-taupe/20 flex items-center gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      placeholder={
-                        lang === "ar"
-                          ? "اطلب حجزاً أو اسأل بأي لغة..."
-                          : "Demandez un rendez-vous ou posez une question..."
-                      }
-                      className="flex-1 px-4 py-2.5 rounded-full bg-ivory border border-taupe/25 text-xs sm:text-sm text-anthracite placeholder:text-taupe focus:border-wood outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={loading || !input.trim()}
-                      className="w-10 h-10 rounded-full bg-anthracite hover:bg-anthracite-soft disabled:opacity-40 text-ivory flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                      aria-label={lang === "ar" ? "إرسال" : "Envoyer"}
+                    {/* Chat Composer with 1-tap seamless switch to Live Voice */}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        sendChatMessage(input);
+                      }}
+                      className="p-3.5 bg-white border-t border-taupe/20 flex items-center gap-2"
                     >
-                      <Send
-                        className="w-4 h-4 rtl:-scale-x-100"
-                        strokeWidth={1.5}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTab("voice");
+                          void startVoiceCall();
+                        }}
+                        title={
+                          lang === "ar"
+                            ? "التحدث بالصوت مباشرة"
+                            : "Passer en vocal direct"
+                        }
+                        aria-label={
+                          lang === "ar"
+                            ? "التحدث بالصوت مباشرة"
+                            : "Passer en vocal direct"
+                        }
+                        className="w-9 h-9 rounded-full bg-ivory hover:bg-mineral hover:text-white border border-taupe/25 text-mineral flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                      >
+                        <AudioLines className="w-4 h-4" strokeWidth={1.6} />
+                      </button>
+
+                      <input
+                        type="text"
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder={
+                          lang === "ar"
+                            ? "اطلب حجزاً أو اسأل بأي لغة..."
+                            : "Demandez un rendez-vous ou posez une question..."
+                        }
+                        className="flex-1 px-4 py-2.5 rounded-full bg-ivory border border-taupe/25 text-xs sm:text-sm text-anthracite placeholder:text-taupe focus:border-wood outline-none"
                       />
-                    </button>
-                  </form>
-                </>
+                      <button
+                        type="submit"
+                        disabled={loading || !input.trim()}
+                        className="w-10 h-10 rounded-full bg-anthracite hover:bg-anthracite-soft disabled:opacity-40 text-ivory flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                        aria-label={lang === "ar" ? "إرسال" : "Envoyer"}
+                      >
+                        <Send
+                          className="w-4 h-4 rtl:-scale-x-100"
+                          strokeWidth={1.5}
+                        />
+                      </button>
+                    </form>
+                  </>
+                )
               ) : (
                 /* TAB 2: LBF Care Voice Co-Pilot */
                 <div className="flex-1 bg-anthracite text-ivory flex flex-col justify-between p-6 overflow-y-auto">
@@ -1835,7 +2092,6 @@ export function AiConciergeWidget({
                       />
                     )}
 
-                    {/* Live Transcripts Box */}
                     {voiceTranscripts.length > 0 && (
                       <div className="w-full max-h-36 overflow-y-auto space-y-2 px-1">
                         {voiceTranscripts.map((tr) => (

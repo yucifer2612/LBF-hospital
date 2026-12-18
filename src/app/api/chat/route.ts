@@ -8,10 +8,13 @@ import {
   DEEPSEEK_CONCIERGE_TOOLS,
   SECTION_LABELS,
   buildConfirmedBooking,
+  buildDoctorCards,
+  computeSmartFollowUps,
+  detectMessageLanguage,
   normalizeDayKey,
   normalizeSectionId,
   normalizeSpecialtyId,
-  queryHospitalSchedule,
+  queryScheduleCardItems,
   resolveDoctorMatch,
   type ConciergeClientAction,
 } from "@/lib/conciergeActions";
@@ -66,27 +69,78 @@ function executeConciergeTool(
   }
 
   switch (name) {
+    case "show_booking_widget": {
+      const specId = normalizeSpecialtyId(
+        typeof args.specialtyId === "string" ? args.specialtyId : undefined
+      );
+      const day = normalizeDayKey(
+        typeof args.preferredDay === "string" ? args.preferredDay : undefined
+      );
+      const matchedDoc = resolveDoctorMatch(
+        typeof args.doctorName === "string" ? args.doctorName : undefined,
+        specId
+      );
+      const timeSlot: "morning" | "afternoon" | undefined =
+        typeof args.timeSlot === "string"
+          ? /(after|soir|après|apres|مساء)/i.test(args.timeSlot)
+            ? "afternoon"
+            : "morning"
+          : undefined;
+
+      collectedActions.push({
+        type: "inline_booking_widget",
+        specialtyId: specId,
+        day,
+        timeSlot,
+        doctorId: matchedDoc?.id,
+        doctorName: matchedDoc?.name,
+        note: typeof args.note === "string" ? args.note.slice(0, 200) : undefined,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        widgetShown: true,
+        preFilled: {
+          specialty: specId ? SPECIALTIES[specId].name.fr : null,
+          day: day || null,
+          doctor: matchedDoc?.name || null,
+        },
+        note: "An interactive inline Quick-Reserve card is now displayed right inside the chat bubble. Write 1 short, warm sentence inviting the patient to complete it or simply type their details.",
+      });
+    }
+
     case "create_appointment": {
       const patientName = String(args.patientName || "").trim();
       const patientPhone = String(args.patientPhone || "").trim();
       const specId = normalizeSpecialtyId(String(args.specialtyId || ""));
 
       if (!specId || !patientName || !patientPhone) {
+        collectedActions.push({
+          type: "inline_booking_widget",
+          specialtyId: specId,
+          day: normalizeDayKey(
+            typeof args.preferredDay === "string"
+              ? args.preferredDay
+              : undefined
+          ),
+        });
         return JSON.stringify({
           ok: false,
+          widgetShown: true,
           missing: [
             !specId ? "specialty/department" : null,
             !patientName ? "patientName" : null,
             !patientPhone ? "patientPhone" : null,
           ].filter(Boolean),
           instruction:
-            "Politely ask the patient for the missing fields so you can finalize the booking immediately.",
+            "An inline booking card is now shown in the chat. Briefly invite the patient to fill the missing fields right on the card or reply with them.",
         });
       }
 
       const booking = buildConfirmedBooking({
         specialtyId: specId,
-        doctorName: typeof args.doctorName === "string" ? args.doctorName : undefined,
+        doctorName:
+          typeof args.doctorName === "string" ? args.doctorName : undefined,
         preferredDay:
           typeof args.preferredDay === "string" ? args.preferredDay : undefined,
         timeSlot: typeof args.timeSlot === "string" ? args.timeSlot : undefined,
@@ -114,6 +168,64 @@ function executeConciergeTool(
       });
     }
 
+    case "recommend_doctors": {
+      const doctors = buildDoctorCards({
+        specialty:
+          typeof args.specialty === "string" ? args.specialty : undefined,
+        doctorName:
+          typeof args.doctorName === "string" ? args.doctorName : undefined,
+      });
+
+      if (doctors.length > 0) {
+        collectedActions.push({
+          type: "doctor_cards",
+          doctors,
+        });
+      }
+
+      return JSON.stringify({
+        ok: doctors.length > 0,
+        count: doctors.length,
+        doctors: doctors.map((d) => ({
+          name: d.nameFr,
+          role: d.roleFr,
+          floor: d.floorFr,
+          days: d.daysFr,
+        })),
+        note:
+          doctors.length > 0
+            ? "Verified photo doctor cards with 1-tap Reserve buttons are now displayed in the chat. Keep your text reply to 1–2 concise sentences."
+            : "No exact match; guide the patient calmly or suggest calling 0550 87 42 42.",
+      });
+    }
+
+    case "check_schedule": {
+      const schedule = queryScheduleCardItems({
+        day: typeof args.day === "string" ? args.day : undefined,
+        specialty:
+          typeof args.specialty === "string" ? args.specialty : undefined,
+      });
+
+      if (schedule.slots.length > 0) {
+        collectedActions.push({
+          type: "schedule_card",
+          titleFr: schedule.titleFr,
+          titleAr: schedule.titleAr,
+          slots: schedule.slots,
+        });
+      } else {
+        collectedActions.push({
+          type: "navigate_to_section",
+          sectionId: "planning",
+          labelFr: SECTION_LABELS.planning.fr,
+          labelAr: SECTION_LABELS.planning.ar,
+          autoExecute: false,
+        });
+      }
+
+      return schedule.summaryJson;
+    }
+
     case "open_booking_modal": {
       const specId = normalizeSpecialtyId(
         typeof args.specialtyId === "string" ? args.specialtyId : undefined
@@ -134,11 +246,11 @@ function executeConciergeTool(
         doctorId: matchedDoc?.id,
         note: typeof args.note === "string" ? args.note.slice(0, 200) : undefined,
         labelFr: spec
-          ? `Ouvrir le calendrier — ${spec.name.fr}`
-          : "Ouvrir le formulaire de rendez-vous",
+          ? `Calendrier complet — ${spec.name.fr}`
+          : "Ouvrir le calendrier complet",
         labelAr: spec
-          ? `فتح تقويم الحجز — ${spec.name.ar}`
-          : "فتح نموذج حجز الموعد",
+          ? `التقويم الكامل — ${spec.name.ar}`
+          : "فتح تقويم الحجز الكامل",
         autoExecute: Boolean(args.autoOpen),
       });
 
@@ -151,35 +263,24 @@ function executeConciergeTool(
       });
     }
 
-    case "check_schedule": {
-      const result = queryHospitalSchedule({
-        day: typeof args.day === "string" ? args.day : undefined,
-        specialty:
-          typeof args.specialty === "string" ? args.specialty : undefined,
-      });
-
-      collectedActions.push({
-        type: "navigate_to_section",
-        sectionId: "planning",
-        labelFr: SECTION_LABELS.planning.fr,
-        labelAr: SECTION_LABELS.planning.ar,
-        autoExecute: false,
-      });
-
-      return result;
-    }
-
     case "open_patient_portal": {
+      const autoDemoUnlock = Boolean(args.autoDemoUnlock);
       collectedActions.push({
         type: "open_patient_portal",
-        labelFr: "Ouvrir l'Espace Patient (Résultats)",
-        labelAr: "فتح فضاء المريض (النتائج)",
-        autoExecute: Boolean(args.autoOpen),
+        labelFr: autoDemoUnlock
+          ? "Ouvrir l'aperçu démo des Résultats"
+          : "Ouvrir l'Espace Patient (Résultats)",
+        labelAr: autoDemoUnlock
+          ? "فتح معاينة النتائج التجريبية"
+          : "فتح فضاء المريض (النتائج)",
+        autoDemoUnlock,
+        autoExecute: Boolean(args.autoOpen) || autoDemoUnlock,
       });
       return JSON.stringify({
         ok: true,
         demoCode: "LBF-2026-842",
-        autoOpened: Boolean(args.autoOpen),
+        autoDemoUnlock,
+        autoOpened: Boolean(args.autoOpen) || autoDemoUnlock,
       });
     }
 
@@ -289,15 +390,28 @@ export async function POST(request: Request) {
 
     const lastUserMessage =
       [...messages].reverse().find((m) => m.role === "user")?.content || "";
+    const msgLang = detectMessageLanguage(lastUserMessage, lang);
     const localIntent = generateLocalConciergeReply(lastUserMessage, lang);
 
     const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
     const model = process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
 
     if (!apiKey) {
+      const fallbackActions: ConciergeClientAction[] = [];
+      if (/(réserv|reserv|rdv|rendez|book|حجز|موعد)/i.test(lastUserMessage)) {
+        fallbackActions.push({
+          type: "inline_booking_widget",
+          specialtyId: localIntent.suggestedSpecialtyId,
+        });
+      }
       return NextResponse.json({
         reply: localIntent.reply,
-        actions: [],
+        actions: fallbackActions,
+        suggestedReplies: computeSmartFollowUps(
+          msgLang,
+          fallbackActions,
+          localIntent.suggestedSpecialtyId
+        ),
         suggestedSpecialtyId: localIntent.suggestedSpecialtyId,
         suggestedDoctorId: localIntent.suggestedDoctorId,
       });
@@ -329,6 +443,11 @@ export async function POST(request: Request) {
       return NextResponse.json({
         reply: localIntent.reply,
         actions: [],
+        suggestedReplies: computeSmartFollowUps(
+          msgLang,
+          [],
+          localIntent.suggestedSpecialtyId
+        ),
         suggestedSpecialtyId: localIntent.suggestedSpecialtyId,
         suggestedDoctorId: localIntent.suggestedDoctorId,
       });
@@ -375,7 +494,7 @@ export async function POST(request: Request) {
               ...toolResultMessages,
             ],
             temperature: 0.3,
-            max_tokens: 260,
+            max_tokens: 220,
             stream: false,
           }),
         }
@@ -386,7 +505,8 @@ export async function POST(request: Request) {
         const secondData = (await secondRes.json()) as {
           choices?: { message?: { content?: string } }[];
         };
-        finalReply = secondData.choices?.[0]?.message?.content?.trim() || finalReply;
+        finalReply =
+          secondData.choices?.[0]?.message?.content?.trim() || finalReply;
       }
 
       if (!finalReply) {
@@ -403,6 +523,11 @@ export async function POST(request: Request) {
       return NextResponse.json({
         reply: sanitizeConciergeReply(finalReply),
         actions: collectedActions,
+        suggestedReplies: computeSmartFollowUps(
+          msgLang,
+          collectedActions,
+          localIntent.suggestedSpecialtyId
+        ),
         suggestedSpecialtyId: localIntent.suggestedSpecialtyId,
         suggestedDoctorId: localIntent.suggestedDoctorId,
       });
@@ -412,6 +537,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       reply: sanitizeConciergeReply(rawReply),
       actions: collectedActions,
+      suggestedReplies: computeSmartFollowUps(
+        msgLang,
+        collectedActions,
+        localIntent.suggestedSpecialtyId
+      ),
       suggestedSpecialtyId: localIntent.suggestedSpecialtyId,
       suggestedDoctorId: localIntent.suggestedDoctorId,
     });
@@ -423,6 +553,7 @@ export async function POST(request: Request) {
             ? "لأي مساعدة فورية، استقبال المؤسسة الاستشفائية الخاصة LBF تيبازة في خدمتكم 24/24 سا على الرقم 0550 87 42 42."
             : "Pour toute assistance immédiate, notre accueil LBF Private Hospital est joignable 24/24h au 0550 87 42 42.",
         actions: [],
+        suggestedReplies: [],
       },
       { status: 200 }
     );

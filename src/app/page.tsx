@@ -177,8 +177,8 @@ export default function HomePage() {
         open={aiOpen}
         initialTab={aiInitialTab}
         onClose={() => setAiOpen(false)}
-        onExpand={() => {
-          setAiInitialTab("voice");
+        onExpand={(targetTab) => {
+          setAiInitialTab(targetTab);
           setAiOpen(true);
         }}
         onBookWithDoctor={(specId, day, docId, note) =>

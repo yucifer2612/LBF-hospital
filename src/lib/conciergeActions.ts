@@ -1,5 +1,6 @@
 import {
   DAYS_OF_WEEK,
+  FOUNDERS,
   HOSPITAL_INFO,
   MEDICAL_TEAM,
   SPECIALTIES,
@@ -54,10 +55,61 @@ export interface ConfirmedAiBooking {
   whatsappUrl: string;
 }
 
+export interface ChatScheduleSlotItem {
+  id: string;
+  day: DayKey;
+  dayFr: string;
+  dayAr: string;
+  specialtyId: SpecialtyId;
+  specialtyFr: string;
+  specialtyAr: string;
+  hoursFr: string;
+  hoursAr: string;
+  locationFr: string;
+  locationAr: string;
+  featured?: boolean;
+}
+
+export interface ChatDoctorCardItem {
+  id: string;
+  specialtyId: SpecialtyId;
+  nameFr: string;
+  nameAr: string;
+  roleFr: string;
+  roleAr: string;
+  specialtyFr: string;
+  specialtyAr: string;
+  floorFr: string;
+  floorAr: string;
+  daysFr: string;
+  daysAr: string;
+  image: string;
+  objectPosition?: string;
+}
+
 export type ConciergeClientAction =
   | {
       type: "booking_confirmed";
       booking: ConfirmedAiBooking;
+    }
+  | {
+      type: "inline_booking_widget";
+      specialtyId?: SpecialtyId;
+      day?: DayKey;
+      timeSlot?: "morning" | "afternoon";
+      doctorId?: string;
+      doctorName?: string;
+      note?: string;
+    }
+  | {
+      type: "schedule_card";
+      titleFr: string;
+      titleAr: string;
+      slots: ChatScheduleSlotItem[];
+    }
+  | {
+      type: "doctor_cards";
+      doctors: ChatDoctorCardItem[];
     }
   | {
       type: "open_booking_modal";
@@ -73,6 +125,7 @@ export type ConciergeClientAction =
       type: "open_patient_portal";
       labelFr: string;
       labelAr: string;
+      autoDemoUnlock?: boolean;
       autoExecute?: boolean;
     }
   | {
@@ -132,7 +185,10 @@ export const SECTION_LABELS: Record<
     fr: "Accéder aux Résultats",
     ar: "الدخول لنتائج التحاليل والأشعة",
   },
-  plateau: { fr: "Explorer les 7 Étages & VIP", ar: "استكشاف الطوابق السبعة والأجنحة" },
+  plateau: {
+    fr: "Explorer les 7 Étages & VIP",
+    ar: "استكشاف الطوابق السبعة والأجنحة",
+  },
   fondateurs: { fr: "Voir les Co-Fondateurs", ar: "التعرف على المؤسسين" },
   equipe: { fr: "Découvrir l'Équipe Médicale", ar: "عرض الطاقم الطبي" },
   temoignages: { fr: "Lire les Avis Patients", ar: "قراءة آراء المرضى" },
@@ -175,7 +231,9 @@ export function normalizeDayKey(raw?: string): DayKey | undefined {
   return undefined;
 }
 
-export function normalizeSectionId(raw?: string): ConciergeSectionId | undefined {
+export function normalizeSectionId(
+  raw?: string
+): ConciergeSectionId | undefined {
   if (!raw) return undefined;
   const v = raw.toLowerCase().trim().replace(/^#/, "");
   if (VALID_SECTION_IDS.includes(v as ConciergeSectionId)) {
@@ -202,7 +260,10 @@ export function resolveDoctorMatch(
   const q = rawDoctor.toLowerCase().trim();
   const pool = specialtyId
     ? getPractitionersForSpecialty(specialtyId)
-    : MEDICAL_TEAM;
+    : [
+        ...FOUNDERS.map((f) => ({ id: f.id, name: f.name })),
+        ...MEDICAL_TEAM.map((m) => ({ id: m.id, name: m.name })),
+      ];
 
   const matched =
     pool.find(
@@ -210,6 +271,12 @@ export function resolveDoctorMatch(
         doc.id.toLowerCase() === q ||
         doc.name.fr.toLowerCase().includes(q) ||
         doc.name.ar.includes(rawDoctor.trim())
+    ) ||
+    FOUNDERS.find(
+      (f) =>
+        f.id.toLowerCase() === q ||
+        f.name.fr.toLowerCase().includes(q) ||
+        f.name.ar.includes(rawDoctor.trim())
     ) ||
     MEDICAL_TEAM.find(
       (doc) =>
@@ -219,6 +286,184 @@ export function resolveDoctorMatch(
     );
 
   return matched ? { id: matched.id, name: matched.name.fr } : undefined;
+}
+
+export function buildDoctorCards(params: {
+  specialty?: string;
+  doctorName?: string;
+}): ChatDoctorCardItem[] {
+  const specId = normalizeSpecialtyId(params.specialty);
+  const cards: ChatDoctorCardItem[] = [];
+  const seen = new Set<string>();
+
+  const pushPractitioner = (
+    doc: {
+      id: string;
+      name: { fr: string; ar: string };
+      role: { fr: string; ar: string };
+      image: string;
+      objectPosition?: string;
+    },
+    targetSpec: SpecialtyId
+  ) => {
+    if (seen.has(doc.id)) return;
+    seen.add(doc.id);
+    const spec = SPECIALTIES[targetSpec];
+    cards.push({
+      id: doc.id,
+      specialtyId: targetSpec,
+      nameFr: doc.name.fr,
+      nameAr: doc.name.ar,
+      roleFr: doc.role.fr,
+      roleAr: doc.role.ar,
+      specialtyFr: spec.name.fr,
+      specialtyAr: spec.name.ar,
+      floorFr: spec.floor.fr,
+      floorAr: spec.floor.ar,
+      daysFr: spec.consultationDays.fr,
+      daysAr: spec.consultationDays.ar,
+      image: doc.image,
+      objectPosition: doc.objectPosition,
+    });
+  };
+
+  if (params.doctorName?.trim()) {
+    const q = params.doctorName.toLowerCase().trim();
+    for (const f of FOUNDERS) {
+      if (
+        f.id.toLowerCase() === q ||
+        f.name.fr.toLowerCase().includes(q) ||
+        f.name.ar.includes(params.doctorName.trim())
+      ) {
+        pushPractitioner(
+          {
+            id: f.id,
+            name: f.name,
+            role: f.title,
+            image:
+              f.id === "dr-awatef-chebila"
+                ? "/images/dr-chebila-scrub.jpg"
+                : f.image,
+            objectPosition:
+              f.id === "dr-awatef-chebila" ? "center 15%" : f.objectPosition,
+          },
+          specId || f.specialtyId
+        );
+      }
+    }
+    for (const m of MEDICAL_TEAM) {
+      if (
+        m.id.toLowerCase() === q ||
+        m.name.fr.toLowerCase().includes(q) ||
+        m.name.ar.includes(params.doctorName.trim())
+      ) {
+        pushPractitioner(m, specId || m.specialtyId);
+      }
+    }
+  }
+
+  if (cards.length === 0 && specId) {
+    const practitioners = getPractitionersForSpecialty(specId);
+    for (const p of practitioners.slice(0, 3)) {
+      pushPractitioner(p, specId);
+    }
+  }
+
+  return cards.slice(0, 3);
+}
+
+export function queryScheduleCardItems(params: {
+  day?: string;
+  specialty?: string;
+}): {
+  titleFr: string;
+  titleAr: string;
+  slots: ChatScheduleSlotItem[];
+  summaryJson: string;
+} {
+  const dayKey = normalizeDayKey(params.day);
+  const specId = normalizeSpecialtyId(params.specialty);
+
+  const filtered = WEEKLY_SCHEDULE.filter((item) => {
+    if (dayKey && item.day !== dayKey) return false;
+    if (specId && item.specialtyId !== specId) return false;
+    return true;
+  });
+
+  const dayObj = dayKey
+    ? DAYS_OF_WEEK.find((d) => d.key === dayKey)
+    : undefined;
+  const specObj = specId ? SPECIALTIES[specId] : undefined;
+
+  const titleFr =
+    dayObj && specObj
+      ? `${specObj.name.fr} — ${dayObj.label.fr}`
+      : dayObj
+      ? `Planning du ${dayObj.label.fr}`
+      : specObj
+      ? `Horaires — ${specObj.name.fr}`
+      : "Planning des Consultations";
+
+  const titleAr =
+    dayObj && specObj
+      ? `${specObj.name.ar} — ${dayObj.label.ar}`
+      : dayObj
+      ? `جدول استشارات يوم ${dayObj.label.ar}`
+      : specObj
+      ? `مواعيد ${specObj.name.ar}`
+      : "جدول الاستشارات الأسبوعي";
+
+  const slots: ChatScheduleSlotItem[] = filtered.slice(0, 8).map((slot) => {
+    const dObj = DAYS_OF_WEEK.find((d) => d.key === slot.day);
+    const sp = SPECIALTIES[slot.specialtyId];
+    return {
+      id: slot.id,
+      day: slot.day,
+      dayFr: dObj?.label.fr || slot.day,
+      dayAr: dObj?.label.ar || slot.day,
+      specialtyId: slot.specialtyId,
+      specialtyFr: sp.name.fr,
+      specialtyAr: sp.name.ar,
+      hoursFr: slot.hours.fr,
+      hoursAr: slot.hours.ar,
+      locationFr: slot.location.fr,
+      locationAr: slot.location.ar,
+      featured: slot.featured,
+    };
+  });
+
+  if (slots.length === 0) {
+    return {
+      titleFr,
+      titleAr,
+      slots: [],
+      summaryJson: JSON.stringify({
+        found: false,
+        note: "Urgences, Scanner, Laboratoire, Maternité et Pédiatrie d'urgence restent ouverts 24/24h et 7/7j. Pour un créneau spécifique, appeler 0550 87 42 42.",
+      }),
+    };
+  }
+
+  return {
+    titleFr,
+    titleAr,
+    slots,
+    summaryJson: JSON.stringify({
+      found: true,
+      count: slots.length,
+      slots: slots.map((s) => ({
+        dayFr: s.dayFr,
+        dayAr: s.dayAr,
+        specialtyId: s.specialtyId,
+        specialtyFr: s.specialtyFr,
+        hoursFr: s.hoursFr,
+        location: s.locationFr,
+        doctors: getPractitionersForSpecialty(s.specialtyId).map(
+          (doc) => doc.name.fr
+        ),
+      })),
+    }),
+  };
 }
 
 export function buildConfirmedBooking(args: {
@@ -235,19 +480,25 @@ export function buildConfirmedBooking(args: {
   const spec = SPECIALTIES[specialtyId];
   const matchedDoc = resolveDoctorMatch(args.doctorName, specialtyId);
   const timeSlot: "morning" | "afternoon" =
-    args.timeSlot && /(after|soir|après|apres|مساء)/.test(args.timeSlot.toLowerCase())
+    args.timeSlot &&
+    /(after|soir|après|apres|مساء)/.test(args.timeSlot.toLowerCase())
       ? "afternoon"
       : "morning";
 
   const preferredDay =
     args.preferredDay?.trim() ||
-    (specialtyId === "hematologie" ? "Jeudi (08h00)" : "Prochain créneau disponible");
+    (specialtyId === "hematologie"
+      ? "Jeudi (08h00)"
+      : "Prochain créneau disponible");
   const patientName = args.patientName?.trim() || "Patient LBF";
   const patientPhone = args.patientPhone?.trim() || "";
   const randomDigits = Math.floor(1000 + Math.random() * 9000);
   const reference = `RDV-LBF-${randomDigits}`;
 
-  const periodLabel = timeSlot === "morning" ? "Matin (08h00–12h30)" : "Après-midi (13h30–17h00)";
+  const periodLabel =
+    timeSlot === "morning"
+      ? "Matin (08h00–12h30)"
+      : "Après-midi (13h30–17h00)";
   const waSummary = [
     `Bonjour LBF Private Hospital Tipaza,`,
     `Je confirme ma demande de rendez-vous enregistrée via LBF Care :`,
@@ -277,55 +528,121 @@ export function buildConfirmedBooking(args: {
     notes: args.notes?.trim() || undefined,
     isUrgent: Boolean(args.isUrgent),
     createdAt: new Date().toISOString(),
-    whatsappUrl: `https://wa.me/213550874242?text=${encodeURIComponent(waSummary)}`,
+    whatsappUrl: `https://wa.me/213550874242?text=${encodeURIComponent(
+      waSummary
+    )}`,
   };
 }
 
-export function queryHospitalSchedule(params: {
-  day?: string;
-  specialty?: string;
-}): string {
-  const dayKey = normalizeDayKey(params.day);
-  const specId = normalizeSpecialtyId(params.specialty);
+export function detectMessageLanguage(
+  text: string,
+  fallback: "fr" | "ar"
+): "fr" | "ar" | "en" {
+  if (/[\u0600-\u06FF]/.test(text)) return "ar";
+  if (
+    /\b(want|book|reserve|schedule|doctor|hours|open|where|results|please|help|emergency|need|can you|show me)\b/i.test(
+      text
+    )
+  ) {
+    return "en";
+  }
+  return fallback;
+}
 
-  const filtered = WEEKLY_SCHEDULE.filter((item) => {
-    if (dayKey && item.day !== dayKey) return false;
-    if (specId && item.specialtyId !== specId) return false;
-    return true;
-  });
+export function computeSmartFollowUps(
+  msgLang: "fr" | "ar" | "en",
+  actions: ConciergeClientAction[],
+  suggestedSpecialtyId?: SpecialtyId
+): string[] {
+  const hasBookingConfirmed = actions.some(
+    (a) => a.type === "booking_confirmed"
+  );
+  const hasInlineWidget = actions.some(
+    (a) => a.type === "inline_booking_widget"
+  );
+  const hasSchedule = actions.some((a) => a.type === "schedule_card");
+  const hasDoctors = actions.some((a) => a.type === "doctor_cards");
+  const hasPortal = actions.some((a) => a.type === "open_patient_portal");
 
-  if (filtered.length === 0) {
-    return JSON.stringify({
-      found: false,
-      note: "Urgences, Scanner, Laboratoire, Maternité et Pédiatrie d'urgence restent ouverts 24/24h et 7/7j. Pour un créneau spécifique, appeler 0550 87 42 42.",
-    });
+  if (hasBookingConfirmed) {
+    if (msgLang === "ar") {
+      return [
+        "أرني موقع المستشفى على الخريطة",
+        "افتح فضاء نتائج التحاليل",
+        "أرني الأجنحة والغرف VIP",
+      ];
+    }
+    if (msgLang === "en") {
+      return [
+        "Show me GPS directions to Tipaza",
+        "Open lab results portal demo",
+        "Explore VIP suites & 7 floors",
+      ];
+    }
+    return [
+      "Itinéraire GPS vers Tipaza",
+      "Ouvrir l'Espace Résultats",
+      "Voir les 7 étages & suites VIP",
+    ];
   }
 
-  const rows = filtered.slice(0, 12).map((slot) => {
-    const dayObj = DAYS_OF_WEEK.find((d) => d.key === slot.day);
-    const spec = SPECIALTIES[slot.specialtyId];
-    const doctors = getPractitionersForSpecialty(slot.specialtyId).map(
-      (doc) => doc.name.fr
-    );
-    return {
-      dayFr: dayObj?.label.fr || slot.day,
-      dayAr: dayObj?.label.ar || slot.day,
-      specialtyId: slot.specialtyId,
-      specialtyFr: spec.name.fr,
-      specialtyAr: spec.name.ar,
-      hoursFr: slot.hours.fr,
-      hoursAr: slot.hours.ar,
-      location: slot.location.fr,
-      doctors,
-      note: slot.note?.fr || null,
-    };
-  });
+  if (hasInlineWidget) {
+    if (msgLang === "ar") {
+      return ["عرض جدول يوم الخميس", "من هم الأطباء المتاحون؟"];
+    }
+    if (msgLang === "en") {
+      return ["Check Thursday schedule", "Show available doctors"];
+    }
+    return ["Voir le planning du jeudi", "Découvrir nos médecins"];
+  }
 
-  return JSON.stringify({
-    found: true,
-    count: rows.length,
-    slots: rows,
-  });
+  if (hasDoctors) {
+    if (msgLang === "ar") {
+      return ["احجز لي موعداً الآن", "ما هي أيام الاستشارة؟", "أرني الموقع على الخريطة"];
+    }
+    if (msgLang === "en") {
+      return ["Reserve an appointment", "Check consultation days", "Show GPS directions"];
+    }
+    return ["Réserver un rendez-vous", "Voir les jours de consultation", "Accès & carte GPS"];
+  }
+
+  if (hasSchedule) {
+    if (msgLang === "ar") {
+      return ["احجز لي موعداً الآن", "من هم الأطباء المتخصصون؟", "هل المخبر مفتوح اليوم؟"];
+    }
+    if (msgLang === "en") {
+      return ["Book one of these slots", "Show the doctors", "Lab & Scanner hours"];
+    }
+    return ["Réserver un créneau", "Voir les spécialistes", "Horaires Scanner & Labo"];
+  }
+
+  if (hasPortal) {
+    if (msgLang === "ar") {
+      return ["افتح نموذج النتائج التجريبي", "احجز استشارة لشرح النتائج"];
+    }
+    if (msgLang === "en") {
+      return ["Unlock demo results preview", "Book a doctor consultation"];
+    }
+    return ["Ouvrir l'aperçu démo (LBF-2026-842)", "Prendre rendez-vous avec un médecin"];
+  }
+
+  if (suggestedSpecialtyId === "pma") {
+    if (msgLang === "ar") {
+      return ["احجز استشارة سرية في PMA", "تعرّف على أطباء مركز PMA", "عرض الطابق الثاني"];
+    }
+    if (msgLang === "en") {
+      return ["Book a confidential PMA visit", "Meet the PMA specialists", "View Thursday schedule"];
+    }
+    return ["Réserver au Centre PMA", "Voir l'équipe PMA", "Planning des consultations"];
+  }
+
+  if (msgLang === "ar") {
+    return ["أريد حجز موعد الآن", "جدول يوم الخميس", "نتائج التحاليل والأشعة"];
+  }
+  if (msgLang === "en") {
+    return ["I want to reserve an appointment", "Check Thursday schedule", "Open lab results demo"];
+  }
+  return ["Je veux réserver un rendez-vous", "Planning du jeudi", "Accéder à mes résultats"];
 }
 
 export function downloadBookingIcs(booking: ConfirmedAiBooking) {
@@ -366,15 +683,42 @@ export function downloadBookingIcs(booking: ConfirmedAiBooking) {
 }
 
 /**
- * OpenAI-compatible Tool Definitions for DeepSeek Chat (`/api/chat`)
+ * OpenAI-compatible Generative-UI Tool Definitions for DeepSeek Chat (`/api/chat`)
  */
 export const DEEPSEEK_CONCIERGE_TOOLS = [
   {
     type: "function" as const,
     function: {
+      name: "show_booking_widget",
+      description:
+        "Display an interactive Swiss-luxury Quick-Reserve card DIRECTLY inside the chat bubble so the patient can pick specialty, day/period, enter name & phone, and confirm in one tap without leaving the chat. Call this IMMEDIATELY whenever a patient says they want to reserve/book and hasn't provided all 3 details (specialty, full name, phone) yet.",
+      parameters: {
+        type: "object",
+        properties: {
+          specialtyId: {
+            type: "string",
+            enum: VALID_SPECIALTY_IDS,
+          },
+          preferredDay: {
+            type: "string",
+            description: "Day of week if mentioned (dimanche..samedi).",
+          },
+          timeSlot: {
+            type: "string",
+            enum: ["morning", "afternoon"],
+          },
+          doctorName: { type: "string" },
+          note: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "create_appointment",
       description:
-        "Register and confirm an appointment request at LBF Private Hospital directly in the chat once the patient has provided at least: specialty/department, their full name, and their phone number (plus preferred day/period if mentioned). Generates an official RDV-LBF reference card with WhatsApp confirmation and calendar export.",
+        "Register and confirm an appointment directly in the chat once the patient has ALREADY provided specialty/department, their full name, and their phone number. Generates an official RDV-LBF reference card with WhatsApp confirmation and calendar (.ics) export.",
       parameters: {
         type: "object",
         properties: {
@@ -385,34 +729,25 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
           },
           doctorName: {
             type: "string",
-            description: "Optional preferred doctor name if requested by the patient.",
+            description: "Optional preferred doctor name if requested.",
           },
           preferredDay: {
             type: "string",
             description:
-              "Preferred day or date (e.g. 'Jeudi 08h00', 'Dimanche', 'Tomorrow', 'الخميس').",
+              "Preferred day or date (e.g. 'Jeudi 08h00', 'Dimanche', 'Thursday', 'الخميس').",
           },
           timeSlot: {
             type: "string",
             enum: ["morning", "afternoon"],
-            description: "Preferred period: morning (08h00-12h30) or afternoon (13h30-17h00).",
+            description: "morning (08h00-12h30) or afternoon (13h30-17h00).",
           },
-          patientName: {
-            type: "string",
-            description: "Patient full name.",
-          },
+          patientName: { type: "string", description: "Patient full name." },
           patientPhone: {
             type: "string",
-            description: "Patient phone number (e.g. 0550..., 06..., 07...).",
+            description: "Patient phone number.",
           },
-          notes: {
-            type: "string",
-            description: "Optional brief reason for visit or special request.",
-          },
-          isUrgent: {
-            type: "boolean",
-            description: "True if priority/urgent consultation requested.",
-          },
+          notes: { type: "string" },
+          isUrgent: { type: "boolean" },
         },
         required: ["specialtyId", "patientName", "patientPhone"],
       },
@@ -421,30 +756,20 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
   {
     type: "function" as const,
     function: {
-      name: "open_booking_modal",
+      name: "recommend_doctors",
       description:
-        "Open the interactive LBF visual booking calendar modal pre-filled with specialty, preferred day, doctor, or notes — ideal when the patient wants to browse dates visually or clicks to reserve without typing all info.",
+        "Display verified LBF Private Hospital doctor portrait cards inside the chat (with photo, role, floor, consultation days, and 1-tap Book button) whenever the patient asks who the doctor is, asks about a specialist, or describes a medical service/procedure (e.g. coloscopie, PMA, pédiatrie, chirurgie, accouchement sans douleur, gynécologie).",
       parameters: {
         type: "object",
         properties: {
-          specialtyId: {
+          specialty: {
             type: "string",
-            enum: VALID_SPECIALTY_IDS,
-          },
-          preferredDay: {
-            type: "string",
-            description: "Day of week (dimanche..samedi).",
+            description:
+              "Department or specialty (pma, gynecologie, pediatrie, chirurgie, anesthesie, gastrologie, hematologie, radiologie, biologie).",
           },
           doctorName: {
             type: "string",
-          },
-          note: {
-            type: "string",
-          },
-          autoOpen: {
-            type: "boolean",
-            description:
-              "Set true only if the patient explicitly asks to open the booking form/calendar immediately.",
+            description: "Optional specific doctor surname or full name.",
           },
         },
       },
@@ -455,13 +780,14 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
     function: {
       name: "check_schedule",
       description:
-        "Look up verified weekly consultation hours and assigned doctors at LBF Private Hospital by day of the week and/or medical specialty.",
+        "Look up verified weekly consultation hours and display a sleek interactive Schedule Card inside the chat (each row has a 1-tap Reserve button) whenever the patient asks about schedules, days, or hours.",
       parameters: {
         type: "object",
         properties: {
           day: {
             type: "string",
-            description: "Day of week in FR, AR, or EN (e.g. jeudi, Thursday, الخميس).",
+            description:
+              "Day of week in FR, AR, or EN (e.g. jeudi, Thursday, الخميس).",
           },
           specialty: {
             type: "string",
@@ -474,16 +800,32 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
   {
     type: "function" as const,
     function: {
-      name: "open_patient_portal",
+      name: "open_booking_modal",
       description:
-        "Give the patient direct access to the LBF Patient Portal to view or download lab analyses and radiology/scanner reports (demo code LBF-2026-842).",
+        "Open the full-screen visual booking calendar modal pre-filled with specialty, preferred day, doctor, or notes — use when the patient explicitly asks to open the full calendar modal.",
       parameters: {
         type: "object",
         properties: {
-          autoOpen: {
-            type: "boolean",
-            description: "True if the patient explicitly wants to open the results portal right now.",
-          },
+          specialtyId: { type: "string", enum: VALID_SPECIALTY_IDS },
+          preferredDay: { type: "string" },
+          doctorName: { type: "string" },
+          note: { type: "string" },
+          autoOpen: { type: "boolean" },
+        },
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "open_patient_portal",
+      description:
+        "Give the patient direct access to the LBF Patient Portal to view or download lab analyses and radiology/scanner reports (demo code LBF-2026-842). Set autoDemoUnlock=true if the user asks to preview/unlock the demo results.",
+      parameters: {
+        type: "object",
+        properties: {
+          autoOpen: { type: "boolean" },
+          autoDemoUnlock: { type: "boolean" },
         },
       },
     },
@@ -497,14 +839,8 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
       parameters: {
         type: "object",
         properties: {
-          sectionId: {
-            type: "string",
-            enum: VALID_SECTION_IDS,
-          },
-          autoScroll: {
-            type: "boolean",
-            description: "True if the user asked to go to/show that section right now.",
-          },
+          sectionId: { type: "string", enum: VALID_SECTION_IDS },
+          autoScroll: { type: "boolean" },
         },
         required: ["sectionId"],
       },
@@ -519,10 +855,7 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
       parameters: {
         type: "object",
         properties: {
-          targetLang: {
-            type: "string",
-            enum: ["fr", "ar"],
-          },
+          targetLang: { type: "string", enum: ["fr", "ar"] },
         },
         required: ["targetLang"],
       },
@@ -533,7 +866,7 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
     function: {
       name: "quick_contact",
       description:
-        "Provide instant one-tap contact or navigation actions for LBF Private Hospital (24/7 emergency call, landline, WhatsApp reception, or Google Maps GPS directions to Tipaza).",
+        "Provide instant one-tap contact or navigation buttons for LBF Private Hospital (24/7 emergency call, landline, WhatsApp reception, or Google Maps GPS directions to Tipaza).",
       parameters: {
         type: "object",
         properties: {
@@ -550,8 +883,6 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
 
 /**
  * Gemini 4 Live Tool Declarations (`bidiGenerateContentSetup.tools`)
- * Persistent Co-Pilot tools: the voice call stays 100% live in a floating Dynamic Pill
- * while the patient watches forms fill, modals open, and sections scroll in real time.
  */
 export const GEMINI_LIVE_TOOLS = [
   {
@@ -570,12 +901,10 @@ export const GEMINI_LIVE_TOOLS = [
             },
             preferredDay: {
               type: "STRING",
-              description: "Day of week: dimanche, lundi, mardi, mercredi, jeudi, vendredi, samedi",
+              description:
+                "Day of week: dimanche, lundi, mardi, mercredi, jeudi, vendredi, samedi",
             },
-            timeSlot: {
-              type: "STRING",
-              description: "morning or afternoon",
-            },
+            timeSlot: { type: "STRING", description: "morning or afternoon" },
             doctorName: { type: "STRING" },
             patientName: { type: "STRING" },
             patientPhone: { type: "STRING" },
@@ -598,7 +927,10 @@ export const GEMINI_LIVE_TOOLS = [
             doctorName: { type: "STRING" },
             preferredDay: { type: "STRING" },
             timeSlot: { type: "STRING", description: "morning or afternoon" },
-            specificSlot: { type: "STRING", description: "e.g. 09:00, 10:30, 14:00" },
+            specificSlot: {
+              type: "STRING",
+              description: "e.g. 09:00, 10:30, 14:00",
+            },
             patientName: { type: "STRING" },
             patientPhone: { type: "STRING" },
             notes: { type: "STRING" },
@@ -642,7 +974,8 @@ export const GEMINI_LIVE_TOOLS = [
           properties: {
             autoDemoUnlock: {
               type: "BOOLEAN",
-              description: "True to auto-fill demo code LBF-2026-842 and unlock sample lab/radiology reports.",
+              description:
+                "True to auto-fill demo code LBF-2026-842 and unlock sample lab/radiology reports.",
             },
           },
         },
@@ -670,7 +1003,8 @@ export const GEMINI_LIVE_TOOLS = [
       },
       {
         name: "switch_language",
-        description: "Switch website language to French ('fr') or Arabic ('ar') while staying LIVE on voice.",
+        description:
+          "Switch website language to French ('fr') or Arabic ('ar') while staying LIVE on voice.",
         parameters: {
           type: "OBJECT",
           properties: {
