@@ -20,7 +20,12 @@ import {
   type DayKey,
   type SpecialtyId,
 } from "@/data/hospitalData";
-import { APPLE_EASE, Reveal, SegmentedTabPill } from "./MotionPrimitives";
+import {
+  APPLE_EASE,
+  Reveal,
+  ArchitecturalRule,
+  SegmentedTabPill,
+} from "./MotionPrimitives";
 
 interface ScheduleSectionProps {
   onBookSlot: (specialtyId: SpecialtyId, day: DayKey) => void;
@@ -131,7 +136,7 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
     <section id="planning" className="scroll-mt-28 py-24 lg:py-32 bg-stone">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-taupe/20">
+        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8">
           <div className="space-y-3 max-w-2xl">
             <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
               {lang === "ar"
@@ -177,6 +182,7 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
             </div>
           </div>
         </Reveal>
+        <ArchitecturalRule />
 
         {/* Interactive Controls: Day Tabs + Specialty Filter */}
         <div className="mt-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">

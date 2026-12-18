@@ -9,7 +9,12 @@ import {
   type SpecialtyId,
 } from "@/data/hospitalData";
 import { SafeImage } from "./SafeImage";
-import { Reveal } from "./MotionPrimitives";
+import {
+  Reveal,
+  ParallaxImageFrame,
+  StaggerGroup,
+  StaggerItem,
+} from "./MotionPrimitives";
 
 interface PmaSpotlightSectionProps {
   onBookSpecialty: (specialtyId: SpecialtyId) => void;
@@ -28,10 +33,10 @@ export function PmaSpotlightSection({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <Reveal className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
-          {/* Left Column: Authentic PMA Embryology Imagery Collage */}
+          {/* Left Column: Authentic PMA Embryology Imagery Collage with Optical Parallax */}
           <div className="lg:col-span-5 space-y-5">
             <div className="relative rounded-2xl overflow-hidden border border-taupe/25 bg-white shadow-[0_20px_50px_rgba(27,31,38,0.08)]">
-              <div className="aspect-[4/5] w-full overflow-hidden">
+              <ParallaxImageFrame intensity={18} className="aspect-[4/5] w-full">
                 <SafeImage
                   src="/images/pma-care.jpg"
                   alt={
@@ -41,7 +46,7 @@ export function PmaSpotlightSection({
                   }
                   className="w-full h-full object-cover"
                 />
-              </div>
+              </ParallaxImageFrame>
               <div className="p-4 sm:p-5 bg-white border-t border-taupe/15 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-anthracite">
@@ -112,10 +117,10 @@ export function PmaSpotlightSection({
               </p>
             </div>
 
-            {/* Numbered 4-Step Sequential Journey */}
-            <ol className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Numbered 4-Step Sequential Journey with Quiet Cascade */}
+            <StaggerGroup stagger={0.075} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {PMA_JOURNEY_STEPS.map((step) => (
-                <li
+                <StaggerItem
                   key={step.stepNumber}
                   className="bg-white rounded-2xl p-5 border border-taupe/20 flex flex-col gap-2.5"
                 >
@@ -131,9 +136,9 @@ export function PmaSpotlightSection({
                   <p className="text-xs sm:text-[13px] text-ink-muted leading-relaxed">
                     {t(step.description)}
                   </p>
-                </li>
+                </StaggerItem>
               ))}
-            </ol>
+            </StaggerGroup>
 
             {/* Dedicated Real PMA & Embryology Team Strip */}
             <div className="bg-white rounded-2xl p-5 border border-taupe/22 space-y-3.5">

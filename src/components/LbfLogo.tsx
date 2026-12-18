@@ -85,38 +85,48 @@ export function LbfLogo({
   const isLight = tone === "light";
 
   return (
-    <div className={`inline-flex items-center gap-3 select-none group ${className}`}>
+    <div className={`inline-flex items-center gap-2.5 sm:gap-3 select-none group ${className}`}>
       <div
-        className={`relative flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-300 ${
+        className={`relative flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl transition-all duration-300 shrink-0 ${
           isLight
             ? "bg-white/[0.08] border border-white/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] group-hover:border-wood/60"
             : "bg-gradient-to-b from-white to-stone/50 border border-taupe/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_rgba(27,31,38,0.06)] group-hover:border-wood/50"
         }`}
       >
         <LbfMonogramSvg
-          className="w-[22px] h-[22px] transition-transform duration-300 group-hover:scale-[1.04]"
+          className="w-5 h-5 sm:w-[22px] sm:h-[22px] transition-transform duration-300 group-hover:scale-[1.04]"
           color={isLight ? "#F8F7F4" : "#8F8676"}
         />
       </div>
 
-      <div className="flex flex-col leading-none">
+      <div className="flex flex-col leading-none min-w-0">
         <div className="flex items-center gap-1.5">
           <span
-            className={`heading-sans text-[14.5px] font-semibold tracking-[-0.01em] transition-colors ${
+            className={`heading-sans text-[13.5px] sm:text-[14.5px] font-semibold tracking-[-0.01em] transition-colors truncate ${
               isLight ? "text-ivory" : "text-anthracite"
             }`}
           >
-            {lang === "ar" ? "المؤسسة الاستشفائية LBF" : "LBF Private Hospital"}
+            <span className="sm:hidden">
+              {lang === "ar" ? "مستشفى LBF" : "LBF Hospital"}
+            </span>
+            <span className="hidden sm:inline">
+              {lang === "ar" ? "المؤسسة الاستشفائية LBF" : "LBF Private Hospital"}
+            </span>
           </span>
         </div>
         <span
-          className={`mt-1 transition-colors ${
+          className={`mt-0.5 sm:mt-1 transition-colors truncate ${
             lang === "ar"
-              ? "text-[10.5px] font-medium"
-              : "editorial-serif italic text-[13px] tracking-[0.02em]"
+              ? "text-[10px] sm:text-[10.5px] font-medium"
+              : "editorial-serif italic text-[11.5px] sm:text-[13px] tracking-[0.02em]"
           } ${isLight ? "text-champagne/88" : "text-taupe-dark"}`}
         >
-          {lang === "ar" ? "لو بو فريزيي • تيبازة" : "Le Beau Fraisier • Tipaza"}
+          <span className="sm:hidden">
+            {lang === "ar" ? "تيبازة • 24/24" : "Le Beau Fraisier"}
+          </span>
+          <span className="hidden sm:inline">
+            {lang === "ar" ? "لو بو فريزيي • تيبازة" : "Le Beau Fraisier • Tipaza"}
+          </span>
         </span>
       </div>
     </div>

@@ -20,7 +20,12 @@ import { useLanguage } from "@/context/LanguageContext";
 import { DEMO_PATIENT_ACCESS, HOSPITAL_INFO } from "@/data/hospitalData";
 import { LbfLogo } from "./LbfLogo";
 import { LbfBirthDatePicker } from "./LbfBirthDatePicker";
-import { acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
+import {
+  Reveal,
+  ArchitecturalRule,
+  acquireScrollLock,
+  releaseScrollLock,
+} from "./MotionPrimitives";
 
 type ReportType = "lab" | "radiology";
 
@@ -565,7 +570,7 @@ export function PatientPortalSection() {
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <div className="lg:col-span-5 space-y-6">
+          <Reveal className="lg:col-span-5 space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/8 border border-white/15 text-xs font-medium text-champagne">
               <ShieldCheck className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
               <span>
@@ -587,7 +592,8 @@ export function PatientPortalSection() {
                 : "Consultez et téléchargez en toute confidentialité vos bilans biologiques et comptes-rendus d'imagerie Siemens (Scanner, Échographie, Radiologie) dès leur validation médicale."}
             </p>
 
-            <div className="space-y-3 pt-2 border-t border-white/10">
+            <ArchitecturalRule tone="dark" className="my-2" />
+            <div className="space-y-3 pt-1">
               <div className="flex items-start gap-3 text-xs sm:text-sm text-ivory/80">
                 <Lock className="w-4 h-4 text-wood shrink-0 mt-0.5" strokeWidth={1.5} />
                 <span>
@@ -605,11 +611,11 @@ export function PatientPortalSection() {
                 </span>
               </div>
             </div>
-          </div>
+          </Reveal>
 
-          <div className="lg:col-span-7">
+          <Reveal delay={0.1} className="lg:col-span-7">
             <PatientPortalInteractiveCard idPrefix="portal-section" />
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

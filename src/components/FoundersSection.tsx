@@ -17,7 +17,14 @@ import {
   type SpecialtyId,
 } from "@/data/hospitalData";
 import { SafeImage } from "./SafeImage";
-import { Reveal, acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
+import {
+  Reveal,
+  ArchitecturalRule,
+  StaggerGroup,
+  StaggerItem,
+  acquireScrollLock,
+  releaseScrollLock,
+} from "./MotionPrimitives";
 
 interface FoundersSectionProps {
   onBookSpecialty: (specialtyId: SpecialtyId, doctorId?: string) => void;
@@ -57,7 +64,7 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header + Watch Official Film CTA */}
-        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-12 border-b border-white/12">
+        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10">
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/8 border border-white/14 text-xs font-medium text-champagne">
               <Award className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
@@ -103,11 +110,12 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
             </div>
           </button>
         </Reveal>
+        <ArchitecturalRule tone="dark" />
 
-        {/* 3 Co-Founders Editorial Portrait Cards */}
-        <div className="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* 3 Co-Founders Editorial Portrait Cards with Quiet Cascade */}
+        <StaggerGroup stagger={0.09} className="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-6">
           {FOUNDERS.map((founder) => (
-            <article
+            <StaggerItem
               key={founder.id}
               className="group rounded-2xl overflow-hidden bg-anthracite-soft border border-white/12 flex flex-col justify-between shadow-[0_20px_48px_rgba(0,0,0,0.28)]"
             >
@@ -170,9 +178,9 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
                   <span>{lang === "ar" ? "موعد" : "Consulter"}</span>
                 </button>
               </div>
-            </article>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGroup>
       </div>
 
       {/* Full Institutional Film Cinema Modal */}

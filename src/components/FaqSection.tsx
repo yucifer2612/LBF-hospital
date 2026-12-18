@@ -9,7 +9,12 @@ import {
   MEDICAL_FAQS,
   type FaqCategoryId,
 } from "@/data/conciergeData";
-import { APPLE_EASE, Reveal, SegmentedTabPill } from "./MotionPrimitives";
+import {
+  APPLE_EASE,
+  Reveal,
+  ArchitecturalRule,
+  SegmentedTabPill,
+} from "./MotionPrimitives";
 
 interface FaqSectionProps {
   onOpenAiConcierge: () => void;
@@ -37,7 +42,7 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
       className="scroll-mt-28 py-24 lg:py-28 bg-ivory border-b border-taupe/16"
     >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-taupe/18">
+        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8">
           <div className="space-y-2.5">
             <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
               {lang === "ar" ? "إجابات واضحة وموثوقة" : "Questions Fréquentes"}
@@ -57,11 +62,12 @@ export function FaqSection({ onOpenAiConcierge }: FaqSectionProps) {
             <Sparkles className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
             <span>
               {lang === "ar"
-                ? "اسأل المساعد الذكي أو الصوتي"
-                : "Poser une question à l'IA"}
+                ? "اسأل مساعد LBF الذكي"
+                : "Poser une question à LBF Care"}
             </span>
           </button>
         </Reveal>
+        <ArchitecturalRule />
 
         {/* Linear-Style Sliding Category Tabs */}
         <div className="mt-7 flex">

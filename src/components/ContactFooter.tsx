@@ -25,6 +25,7 @@ import {
 import { LbfLogo } from "./LbfLogo";
 import { SafeImage } from "./SafeImage";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { Reveal, ArchitecturalRule } from "./MotionPrimitives";
 
 interface ContactFooterProps {
   onOpenBooking: () => void;
@@ -80,7 +81,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Editorial Section Header */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-taupe/22">
+          <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8">
             <div className="space-y-3 max-w-2xl">
               <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
                 {lang === "ar" ? "الموقع الجغرافي والوصول" : "Contact & Localisation"}
@@ -117,9 +118,10 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
                 <ExternalLink className="w-3.5 h-3.5 opacity-70" strokeWidth={1.5} />
               </a>
             </div>
-          </div>
+          </Reveal>
+          <ArchitecturalRule />
 
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          <Reveal delay={0.08} className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
             {/* Left Concierge & Contact Column */}
             <div className="lg:col-span-5 flex flex-col justify-between gap-4">
               {/* Exact Official Address Card */}
@@ -375,7 +377,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
                 </div>
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 

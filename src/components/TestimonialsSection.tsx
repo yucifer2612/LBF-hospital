@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Quote, ExternalLink } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { HOSPITAL_INFO, TESTIMONIALS } from "@/data/hospitalData";
+import { Reveal } from "./MotionPrimitives";
 
 export function TestimonialsSection() {
   const { lang, t } = useLanguage();
@@ -41,16 +42,17 @@ export function TestimonialsSection() {
       className="py-24 lg:py-28 bg-stone border-b border-taupe/18"
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center space-y-3 mb-12">
+        <Reveal className="text-center space-y-3 mb-12">
           <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
             {lang === "ar" ? "ثقة مرضانا" : "Parole de Patients"}
           </p>
           <h2 className="editorial-serif text-3xl sm:text-4xl lg:text-[46px] italic font-normal text-anthracite leading-tight">
             « {t(HOSPITAL_INFO.testimonialSlogan)} »
           </h2>
-        </div>
+        </Reveal>
 
         {/* Minimalist Editorial Quote Card */}
+        <Reveal delay={0.08}>
         <div
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
@@ -133,6 +135,7 @@ export function TestimonialsSection() {
             </button>
           </div>
         </div>
+        </Reveal>
 
         {/* Quiet Google Maps Review Bridge */}
         <div className="mt-7 flex justify-center">

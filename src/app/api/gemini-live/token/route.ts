@@ -17,14 +17,23 @@ export async function POST(request: Request) {
     const lang: "fr" | "ar" = body.lang === "ar" ? "ar" : "fr";
 
     const apiKey = process.env.GEMINI_API_KEY?.trim();
-    const model = process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-4-live";
+    const model =
+      process.env.GEMINI_LIVE_MODEL?.trim() ||
+      "gemini-2.5-flash-native-audio-preview-12-2025";
     const systemInstruction = buildLbfSystemPrompt(lang);
 
     if (!apiKey) {
       return NextResponse.json({
         configured: false,
-        model,
         reason: "missing_key",
+      });
+    }
+
+    // Vertex AI Express Mode keys (AQ.*) use REST voice-turn endpoint cleanly without wasted token roundtrip
+    if (apiKey.startsWith("AQ.")) {
+      return NextResponse.json({
+        configured: false,
+        reason: "express_mode",
       });
     }
 

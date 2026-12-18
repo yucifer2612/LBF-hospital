@@ -81,7 +81,7 @@ export function LanguageSwitcher({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={lang === "ar" ? "تغيير لغة الموقع" : "Choisir la langue"}
-        className={`group inline-flex items-center gap-2 h-9 px-3 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer border ${
+        className={`group inline-flex items-center gap-1.5 sm:gap-2 h-8 sm:h-9 px-2.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-medium transition-all duration-200 cursor-pointer border ${
           isLight
             ? open
               ? "bg-white/16 border-wood/60 text-ivory shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
@@ -97,7 +97,12 @@ export function LanguageSwitcher({
           }`}
           strokeWidth={1.5}
         />
-        <span className="tracking-wide">{current.short}</span>
+        <span className="tracking-wide">
+          <span className="sm:hidden">
+            {current.code === "ar" ? "عربي" : "FR"}
+          </span>
+          <span className="hidden sm:inline">{current.short}</span>
+        </span>
         <ChevronDown
           className={`w-3 h-3 opacity-70 transition-transform duration-200 ${
             open ? "rotate-180" : ""
@@ -116,7 +121,7 @@ export function LanguageSwitcher({
             transition={{ duration: 0.2, ease: APPLE_EASE }}
             className={`absolute ${
               placement === "top" ? "bottom-full mb-2.5" : "top-full mt-2.5"
-            } w-64 rounded-2xl p-1.5 z-50 backdrop-blur-2xl border shadow-[0_20px_50px_rgba(20,23,28,0.22)] ${
+            } w-[min(16rem,calc(100vw-2rem))] rounded-2xl p-1.5 z-50 backdrop-blur-2xl border shadow-[0_20px_50px_rgba(20,23,28,0.22)] ${
               align === "end" ? "end-0" : "start-0"
             } ${
               isLight

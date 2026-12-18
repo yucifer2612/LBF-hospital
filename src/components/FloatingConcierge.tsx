@@ -36,7 +36,7 @@ export function FloatingConcierge({
           className="inline-flex items-center gap-2 ps-3.5 pe-3 py-2 rounded-full hover:bg-white/10 text-ivory text-xs font-medium transition-colors cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-          <span>{lang === "ar" ? "مساعد LBF" : "Concierge IA"}</span>
+          <span>{lang === "ar" ? "مساعد LBF" : "LBF Care"}</span>
         </button>
 
         <button
@@ -45,13 +45,13 @@ export function FloatingConcierge({
           className="w-9 h-9 rounded-full bg-wood hover:bg-wood-dark text-white flex items-center justify-center transition-colors cursor-pointer"
           aria-label={
             lang === "ar"
-              ? "التحدث الصوتي Gemini 4 Live"
-              : "Vocal en direct Gemini 4 Live"
+              ? "مساعد LBF الصوتي المباشر"
+              : "LBF Care • Assistant Vocal Direct"
           }
           title={
             lang === "ar"
-              ? "مساعد صوتي مباشر (Gemini 4 Live)"
-              : "Vocal en direct (Gemini 4 Live)"
+              ? "مساعد LBF الصوتي المباشر"
+              : "LBF Care • Assistant Vocal Direct"
           }
         >
           <AudioLines className="w-4 h-4" strokeWidth={1.5} />
@@ -81,7 +81,7 @@ export function FloatingConcierge({
             className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-white/6 text-ivory text-[10.5px] font-medium cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-            <span>{lang === "ar" ? "محادثة IA" : "Chat IA"}</span>
+            <span>{lang === "ar" ? "المساعد" : "LBF Care"}</span>
           </button>
 
           <button

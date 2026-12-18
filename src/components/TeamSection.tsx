@@ -24,6 +24,8 @@ import {
   APPLE_EASE,
   Reveal,
   SegmentedTabPill,
+  StaggerGroup,
+  StaggerItem,
   acquireScrollLock,
   releaseScrollLock,
 } from "./MotionPrimitives";
@@ -110,7 +112,7 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
           </div>
         </div>
 
-        {/* Apple Leadership Minimalist 3-Column Portrait Grid (Zero text overload) */}
+        {/* Apple Leadership Minimalist 3-Column Portrait Grid with Quiet Stagger */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeFilter}
@@ -118,13 +120,16 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.25, ease: APPLE_EASE }}
-            className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            {filteredMembers.map((member) => (
-              <article
-                key={member.id}
-                className="group lbf-card rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:border-taupe/45 hover:shadow-[0_14px_34px_rgba(27,31,38,0.07)]"
-              >
+            <StaggerGroup
+              stagger={0.055}
+              className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+            >
+              {filteredMembers.map((member) => (
+                <StaggerItem
+                  key={member.id}
+                  className="group lbf-card rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:border-taupe/45 hover:shadow-[0_14px_34px_rgba(27,31,38,0.07)]"
+                >
                 <button
                   type="button"
                   onClick={() => setActiveMember(member)}
@@ -171,8 +176,9 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
                     <span>{lang === "ar" ? "موعد" : "Rendez-vous"}</span>
                   </button>
                 </div>
-              </article>
-            ))}
+                </StaggerItem>
+              ))}
+            </StaggerGroup>
           </motion.div>
         </AnimatePresence>
       </div>

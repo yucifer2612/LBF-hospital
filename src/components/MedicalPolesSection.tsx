@@ -29,7 +29,14 @@ import {
   type SpecialtyItem,
 } from "@/data/hospitalData";
 import { SafeImage } from "./SafeImage";
-import { Reveal, acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
+import {
+  Reveal,
+  ArchitecturalRule,
+  StaggerGroup,
+  StaggerItem,
+  acquireScrollLock,
+  releaseScrollLock,
+} from "./MotionPrimitives";
 
 interface MedicalPolesSectionProps {
   onBookSpecialty: (specialtyId: SpecialtyId, doctorId?: string) => void;
@@ -80,7 +87,7 @@ export function MedicalPolesSection({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Editorial Section Header */}
-        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-12 border-b border-taupe/20">
+        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10">
           <div className="max-w-2xl space-y-3">
             <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
               {lang === "ar" ? "الأقطاب الطبية المتخصصة" : "Pôles d'Excellence"}
@@ -97,9 +104,10 @@ export function MedicalPolesSection({
               : "Sélectionnez une spécialité pour consulter le plateau technique associé, les jours de consultation et réserver directement dans le service concerné."}
           </p>
         </Reveal>
+        <ArchitecturalRule />
 
-        {/* Architectural Bento Grid of 5 Poles */}
-        <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Architectural Bento Grid of 5 Poles with Quiet Stagger */}
+        <StaggerGroup stagger={0.075} className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6">
           {MEDICAL_POLES.map((pole, idx) => {
             // Asymmetric editorial grid rhythm:
             // Pole 1 (Mère-Enfant & PMA, 3 specialties): 7 cols
@@ -123,7 +131,7 @@ export function MedicalPolesSection({
             if (isEmergency) {
               const urg = SPECIALTIES.urgences;
               return (
-                <div
+                <StaggerItem
                   key={pole.id}
                   className={`${colSpan} rounded-2xl bg-anthracite text-ivory p-7 sm:p-9 border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-6`}
                 >
@@ -164,12 +172,12 @@ export function MedicalPolesSection({
                       <span>0550 87 42 42</span>
                     </a>
                   </div>
-                </div>
+                </StaggerItem>
               );
             }
 
             return (
-              <div
+              <StaggerItem
                 key={pole.id}
                 className={`${colSpan} lbf-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6`}
               >
@@ -264,10 +272,10 @@ export function MedicalPolesSection({
                     );
                   })}
                 </div>
-              </div>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerGroup>
       </div>
 
       {/* Slide-Over Specialty Detail Drawer */}

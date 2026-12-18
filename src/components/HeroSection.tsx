@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useTransform,
+  useReducedMotion,
+} from "framer-motion";
 import {
   Calendar,
   ArrowDown,
@@ -28,10 +34,21 @@ export function HeroSection({
   onOpenAi,
 }: HeroSectionProps) {
   const { lang, isRtl, t } = useLanguage();
+  const sectionRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [cinemaModalOpen, setCinemaModalOpen] = useState(false);
+
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end start"],
+  });
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "14%"]);
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1, 1.07]);
+  const contentY = useTransform(scrollYProgress, [0, 1], [0, -34]);
+  const contentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.25]);
 
   React.useEffect(() => {
     const vid = videoRef.current;
@@ -78,11 +95,15 @@ export function HeroSection({
 
   return (
     <section
+      ref={sectionRef}
       id="top"
-      className="relative overflow-hidden bg-anthracite text-ivory min-h-[92vh] lg:min-h-screen flex flex-col justify-between"
+      className="relative overflow-hidden bg-anthracite text-ivory min-h-[88vh] sm:min-h-[92vh] lg:min-h-screen flex flex-col justify-between"
     >
-      {/* Pure Unobstructed Full-Bleed Cinema Video Canvas */}
-      <div className="absolute inset-0 z-0">
+      {/* Pure Unobstructed Full-Bleed Cinema Video Canvas with Architectural Scroll Parallax */}
+      <motion.div
+        style={reduced ? undefined : { y: bgY, scale: bgScale }}
+        className="absolute inset-0 z-0 will-change-transform"
+      >
         <video
           ref={videoRef}
           src={HOSPITAL_FILM.bgSrc}
@@ -103,41 +124,44 @@ export function HeroSection({
               : "bg-gradient-to-r from-[#13171D]/92 via-anthracite/66 to-anthracite/24"
           }`}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#13171D]/90 via-transparent to-[#13171D]/28" />
-      </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-[#13171D]/92 via-transparent to-[#13171D]/30" />
+      </motion.div>
 
-      {/* Main Uncluttered Editorial Stage (generous top offset for transparent floating header) */}
-      <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-36 pb-14 lg:pt-44 lg:pb-16 flex-1 flex flex-col justify-end">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-10 w-full">
+      {/* Main Uncluttered Editorial Stage (calibrated mobile top clearance + scroll drift) */}
+      <motion.div
+        style={reduced ? undefined : { y: contentY, opacity: contentOpacity }}
+        className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-28 pb-9 sm:pt-36 sm:pb-14 lg:pt-44 lg:pb-16 flex-1 flex flex-col justify-end"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-7 sm:gap-10 w-full">
           <motion.div
             initial={{ opacity: 0, y: 22 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, ease: APPLE_EASE }}
-            className="max-w-2xl space-y-6"
+            className="max-w-2xl space-y-4 sm:space-y-6"
           >
-            <p className="inline-flex items-center gap-2.5 text-[11px] font-medium tracking-[0.2em] uppercase text-champagne">
-              <span className="w-1.5 h-1.5 rounded-full bg-wood" aria-hidden="true" />
+            <p className="inline-flex items-center gap-2 text-[10.5px] sm:text-[11px] font-medium tracking-[0.18em] sm:tracking-[0.2em] uppercase text-champagne">
+              <span className="w-1.5 h-1.5 rounded-full bg-wood shrink-0" aria-hidden="true" />
               <span>{t(UI_COPY.hero.eyebrow)}</span>
             </p>
 
-            <h1 className="editorial-serif text-4xl sm:text-6xl lg:text-[74px] font-normal leading-[1.04] tracking-[-0.015em] text-ivory">
+            <h1 className="editorial-serif text-[34px] sm:text-6xl lg:text-[74px] font-normal leading-[1.08] sm:leading-[1.04] tracking-[-0.015em] text-ivory">
               <span className="block">{t(UI_COPY.hero.titleLine1)}</span>
               <span className="block text-champagne">
                 {t(UI_COPY.hero.titleLine2)}
               </span>
             </h1>
 
-            <p className="text-[15px] sm:text-[17px] leading-relaxed text-ivory/82 max-w-[54ch] font-light">
+            <p className="text-[14px] sm:text-[17px] leading-relaxed text-ivory/82 max-w-[54ch] font-light">
               {lang === "ar"
                 ? "مركز رائد للمساعدة على الإنجاب (PMA)، قاعات عمليات حديثة، تصوير طبي Siemens واستعجالات 24/24 في قلب تيبازة."
                 : "Centre PMA de référence, chirurgie moderne, imagerie Siemens et urgences 24/24h réunis dans un cadre architectural apaisant à Tipaza."}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
               <button
                 type="button"
                 onClick={onOpenBooking}
-                className="btn-lbf-gold inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-medium cursor-pointer"
+                className="btn-lbf-gold inline-flex items-center justify-center gap-2 px-5 sm:px-7 py-3 sm:py-3.5 rounded-full text-xs sm:text-sm font-medium cursor-pointer"
               >
                 <Calendar className="w-4 h-4" strokeWidth={1.5} />
                 <span>{t(UI_COPY.hero.primaryCta)}</span>
@@ -146,17 +170,17 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={() => onOpenAi("chat")}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/20 text-ivory text-sm font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-full bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/20 text-ivory text-xs sm:text-sm font-medium transition-colors cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-champagne" strokeWidth={1.5} />
+                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-champagne" strokeWidth={1.5} />
                 <span>
-                  {lang === "ar" ? "المساعد الذكي IA" : "Concierge IA"}
+                  {lang === "ar" ? "مساعد LBF الذكي" : "LBF Care"}
                 </span>
               </button>
 
               <a
                 href="#poles"
-                className="inline-flex items-center gap-1.5 px-4 py-3 text-sm text-ivory/80 hover:text-ivory transition-colors"
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-3 text-sm text-ivory/80 hover:text-ivory transition-colors"
               >
                 <span>{t(UI_COPY.hero.secondaryCta)}</span>
                 <ArrowDown className="w-4 h-4 opacity-75" strokeWidth={1.5} />
@@ -224,16 +248,16 @@ export function HeroSection({
             </div>
           </motion.div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Razor-Clean Bottom Architectural Metrics Dock */}
-      <div className="relative z-10 border-t border-white/10 bg-[#151920]/80 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 border-t border-white/10 bg-[#151920]/82 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 lg:grid-cols-4">
             {UI_COPY.hero.metrics.map((metric, idx) => (
               <div
                 key={idx}
-                className={`py-4 sm:py-5 px-4 sm:px-6 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-3 border-white/10 ${
+                className={`py-3.5 sm:py-5 px-3 sm:px-6 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-3 border-white/10 ${
                   idx >= 2 ? "border-t lg:border-t-0" : ""
                 } ${idx % 2 === 1 ? "border-s" : ""} ${
                   idx > 0 ? "lg:border-s" : "lg:ps-0"

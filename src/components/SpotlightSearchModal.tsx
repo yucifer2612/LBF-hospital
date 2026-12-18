@@ -460,8 +460,8 @@ export function SpotlightSearchModal({
                     <Sparkles className="w-3.5 h-3.5 text-champagne" strokeWidth={1.5} />
                     <span>
                       {lang === "ar"
-                        ? "اسأل المساعد الذكي LBF"
-                        : "Demander au Concierge IA LBF"}
+                        ? "اسأل مساعد LBF الذكي"
+                        : "Demander à LBF Care"}
                     </span>
                   </button>
                 </div>
@@ -488,8 +488,8 @@ export function SpotlightSearchModal({
                 <Sparkles className="w-3 h-3" strokeWidth={1.5} />
                 <span>
                   {lang === "ar"
-                    ? "تفضّل التحدث مع المساعد الذكي؟"
-                    : "Poser une question libre au Concierge IA"}
+                    ? "تفضّل التحدث مع مساعد LBF الذكي؟"
+                    : "Poser une question libre à LBF Care"}
                 </span>
               </button>
             </div>

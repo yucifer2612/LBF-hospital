@@ -61,19 +61,13 @@ export function AiConciergeWidget({
   const [tab, setTab] = useState<"chat" | "voice">(initialTab);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [chatProvider, setChatProvider] = useState<"deepseek" | "concierge-local">(
-    "deepseek"
-  );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Voice Concierge state (Gemini 4 Live + Web Speech graceful fallback)
+  // LBF Care Voice Concierge state
   const liveSessionRef = useRef<GeminiLiveAudioSession | null>(null);
   const speechRecRef = useRef<SpeechRecognitionInstance | null>(null);
   const [voiceState, setVoiceState] = useState<LiveConnectionState>("idle");
-  const [voiceEngine, setVoiceEngine] = useState<"gemini-4-live" | "browser-fallback">(
-    "gemini-4-live"
-  );
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [voiceVolume, setVoiceVolume] = useState(0);
   const [voiceStatusNote, setVoiceStatusNote] = useState<string | null>(null);
@@ -193,12 +187,9 @@ export function AiConciergeWidget({
 
       const data = (await res.json()) as {
         reply?: string;
-        provider?: "deepseek" | "concierge-local";
         suggestedSpecialtyId?: SpecialtyId;
         suggestedDoctorId?: string;
       };
-
-      if (data.provider) setChatProvider(data.provider);
 
       setMessages((prev) => [
         ...prev,
@@ -231,8 +222,8 @@ export function AiConciergeWidget({
     }
   };
 
-  // Fallback browser speech-to-speech powered by /api/chat when GEMINI_API_KEY is not yet configured
-  const startBrowserVoiceFallback = useCallback(() => {
+  // Seamless LBF Care Voice engine powered by /api/voice-turn (Vertex Express + AI Concierge)
+  const startVoiceConversationTurn = useCallback(() => {
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionInstance;
       webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
@@ -243,18 +234,13 @@ export function AiConciergeWidget({
       setVoiceState("error");
       setVoiceStatusNote(
         lang === "ar"
-          ? "أضف GEMINI_API_KEY في ملف .env.local لتفعيل Gemini 4 Live، أو استخدم المحادثة الكتابية."
-          : "Ajoutez GEMINI_API_KEY dans .env.local pour activer Gemini 4 Live, ou utilisez le chat."
+          ? "المتصفح الحالي لا يدعم الميكروفون الصوتي — يمكنك استخدام المحادثة الكتابية الفورية أو الاتصال بـ 0550 87 42 42."
+          : "Votre navigateur ne prend pas en charge la dictée vocale — utilisez la messagerie instantanée ou appelez le 0550 87 42 42."
       );
       return;
     }
 
-    setVoiceEngine("browser-fallback");
-    setVoiceStatusNote(
-      lang === "ar"
-        ? "الوضع الصوتي التجريبي (أضف GEMINI_API_KEY في .env.local لتفعيل Gemini 4 Live المباشر)"
-        : "Mode vocal démo actif (ajoutez GEMINI_API_KEY dans .env.local pour Gemini 4 Live)"
-    );
+    setVoiceStatusNote(null);
 
     const rec = new SpeechRec();
     rec.lang = lang === "ar" ? "ar-DZ" : "fr-FR";
@@ -262,39 +248,40 @@ export function AiConciergeWidget({
     rec.interimResults = false;
     speechRecRef.current = rec;
     setVoiceState("listening");
-    setVoiceVolume(0.35);
+    setVoiceVolume(0.38);
 
     rec.onresult = async (ev) => {
       const spoken = ev.results?.[0]?.[0]?.transcript?.trim();
       if (!spoken) return;
       setVoiceTranscripts((prev) => [
-        ...prev,
+        ...prev.slice(-10),
         { id: `vu-${Date.now()}`, role: "user", text: spoken },
       ]);
       setVoiceState("connecting");
       try {
-        const res = await fetch("/api/chat", {
+        const res = await fetch("/api/voice-turn", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             lang,
-            messages: [{ role: "user", content: spoken }],
+            transcript: spoken,
           }),
         });
         const data = (await res.json()) as { reply?: string };
         const replyText = data.reply || "";
         if (replyText) {
           setVoiceTranscripts((prev) => [
-            ...prev,
+            ...prev.slice(-10),
             { id: `va-${Date.now()}`, role: "assistant", text: replyText },
           ]);
           if ("speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(replyText);
             utter.lang = lang === "ar" ? "ar-SA" : "fr-FR";
             utter.rate = 0.98;
             utter.onstart = () => {
               setVoiceState("speaking");
-              setVoiceVolume(0.7);
+              setVoiceVolume(0.72);
             };
             utter.onend = () => {
               setVoiceState("idle");
@@ -304,6 +291,8 @@ export function AiConciergeWidget({
           } else {
             setVoiceState("idle");
           }
+        } else {
+          setVoiceState("idle");
         }
       } catch {
         setVoiceState("idle");
@@ -349,7 +338,6 @@ export function AiConciergeWidget({
         tokenData.model &&
         tokenData.systemInstruction
       ) {
-        setVoiceEngine("gemini-4-live");
         const session = new GeminiLiveAudioSession({
           onStateChange: (s) => setVoiceState(s),
           onVolume: (v) => setVoiceVolume(v),
@@ -360,17 +348,14 @@ export function AiConciergeWidget({
             ]);
           },
           onError: (err) => {
-            setVoiceStatusNote(
-              err === "microphone_denied"
-                ? lang === "ar"
+            if (err === "microphone_denied") {
+              setVoiceStatusNote(
+                lang === "ar"
                   ? "يرجى السماح للمتصفح باستخدام الميكروفون للتحدث مباشرة."
                   : "Veuillez autoriser l'accès au microphone dans votre navigateur."
-                : lang === "ar"
-                ? "تم التحويل تلقائياً للوضع الصوتي الاحتياطي."
-                : "Basculement vers le mode vocal de secours."
-            );
-            if (err !== "microphone_denied") {
-              startBrowserVoiceFallback();
+              );
+            } else {
+              startVoiceConversationTurn();
             }
           },
         });
@@ -382,11 +367,10 @@ export function AiConciergeWidget({
           systemInstruction: tokenData.systemInstruction,
         });
       } else {
-        // Key not configured yet -> smoothly use browser voice + /api/chat
-        startBrowserVoiceFallback();
+        startVoiceConversationTurn();
       }
     } catch {
-      startBrowserVoiceFallback();
+      startVoiceConversationTurn();
     }
   };
 
@@ -439,22 +423,18 @@ export function AiConciergeWidget({
                   <div>
                     <h2 className="heading-sans text-sm font-semibold text-ivory flex items-center gap-1.5">
                       <span>
-                        {lang === "ar" ? "مساعد LBF الذكي" : "Concierge IA LBF"}
+                        {lang === "ar" ? "مساعد LBF الذكي" : "LBF Care"}
                       </span>
                       <Sparkles className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
                     </h2>
                     <p className="text-[11px] text-champagne/88">
                       {tab === "chat"
-                        ? chatProvider === "deepseek"
-                          ? "DeepSeek AI • 24/7"
-                          : lang === "ar"
-                          ? "دليل LBF الفوري • جاهز لـ DeepSeek API"
-                          : "Concierge LBF • Prêt pour DeepSeek API"
-                        : voiceEngine === "gemini-4-live"
-                        ? "Gemini 4 Live • Audio Temps Réel"
+                        ? lang === "ar"
+                          ? "الاستقبال الرقمي • متاح 24/24"
+                          : "Conciergerie Médicale • 24h/24"
                         : lang === "ar"
-                        ? "وضع صوتي تجريبي • جاهز لـ Gemini 4 Live"
-                        : "Mode Vocal • Prêt pour Gemini 4 Live"}
+                        ? "مساعدة صوتية مباشرة • سرية"
+                        : "Assistance Vocale • Direct & Confidentiel"}
                     </p>
                   </div>
                 </div>
@@ -469,7 +449,7 @@ export function AiConciergeWidget({
                 </button>
               </div>
 
-              {/* Mode Switcher: DeepSeek Chat | Gemini 4 Live Voice */}
+              {/* Mode Switcher: Message | Direct Voice */}
               <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-white/8 border border-white/12 text-xs font-medium">
                 <button
                   type="button"
@@ -485,7 +465,7 @@ export function AiConciergeWidget({
                 >
                   <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>
-                    {lang === "ar" ? "محادثة DeepSeek" : "Chat DeepSeek"}
+                    {lang === "ar" ? "المحادثة الفورية" : "Message"}
                   </span>
                 </button>
                 <button
@@ -499,13 +479,13 @@ export function AiConciergeWidget({
                 >
                   <AudioLines className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>
-                    {lang === "ar" ? "صوتي Gemini 4 Live" : "Vocal Gemini 4 Live"}
+                    {lang === "ar" ? "المساعد الصوتي" : "Vocal Direct"}
                   </span>
                 </button>
               </div>
             </div>
 
-            {/* TAB 1: DeepSeek AI Chat */}
+            {/* TAB 1: LBF Care Chat */}
             {tab === "chat" ? (
               <>
                 <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4">
@@ -642,12 +622,16 @@ export function AiConciergeWidget({
                 </form>
               </>
             ) : (
-              /* TAB 2: Gemini 4 Live Voice Concierge */
+              /* TAB 2: LBF Care Voice Concierge */
               <div className="flex-1 bg-anthracite text-ivory flex flex-col justify-between p-6 overflow-y-auto">
                 <div className="text-center space-y-2 pt-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/8 border border-white/14 text-[11px] font-medium text-champagne">
                     <AudioLines className="w-3.5 h-3.5 text-wood" strokeWidth={1.5} />
-                    <span>Gemini 4 Live • Voice Concierge</span>
+                    <span>
+                      {lang === "ar"
+                        ? "مساعد LBF الصوتي • مباشر"
+                        : "LBF Care • Assistance Vocale"}
+                    </span>
                   </span>
                   <h3 className="editorial-serif text-2xl sm:text-3xl text-ivory">
                     {lang === "ar"

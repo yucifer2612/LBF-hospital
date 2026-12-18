@@ -112,24 +112,29 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
             : "max-h-10 opacity-100 bg-[#13171D]/78 backdrop-blur-md border-b border-white/[0.08]"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-3 text-[11.5px] text-ivory">
-          <div className="flex items-center gap-2.5 shrink-0">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-8 sm:h-9 flex items-center justify-between gap-2 sm:gap-3 text-[11px] sm:text-[11.5px] text-ivory">
+          <div className="flex items-center gap-2 shrink-0">
             <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emergency opacity-80" />
               <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emergency" />
             </span>
-            <span className="font-medium tracking-[0.04em] text-ivory/92">
-              {t(HOSPITAL_INFO.emergencyHours)}
+            <span className="font-medium tracking-[0.03em] text-ivory/92">
+              <span className="sm:hidden">
+                {lang === "ar" ? "استعجالات 24/24" : "Urgences 24/7"}
+              </span>
+              <span className="hidden sm:inline">
+                {t(HOSPITAL_INFO.emergencyHours)}
+              </span>
             </span>
           </div>
 
-          <div className="flex items-center gap-4 sm:gap-5">
+          <div className="flex items-center gap-3 sm:gap-5">
             <div className="flex items-center gap-2.5" dir="ltr">
               <a
                 href={HOSPITAL_INFO.phoneMobileHref}
-                className="inline-flex items-center gap-1.5 text-ivory hover:text-champagne transition-colors font-medium"
+                className="inline-flex items-center gap-1.5 text-ivory hover:text-champagne transition-colors font-semibold sm:font-medium"
               >
-                <Phone className="w-3 h-3 text-wood" strokeWidth={1.5} />
+                <Phone className="w-3 h-3 text-wood" strokeWidth={1.6} />
                 <span>{HOSPITAL_INFO.phoneMobileDisplay}</span>
               </a>
               <span className="text-white/20 hidden sm:inline">·</span>
@@ -157,22 +162,22 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
       {/* Main Adaptive Architectural Bar: Transparent Glass on Hero -> Floating Alabaster Island on Scroll */}
       <div
         className={`pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          scrolled ? "px-3 sm:px-5 pt-2.5" : "px-0 pt-0"
+          scrolled ? "px-2.5 sm:px-5 pt-2 sm:pt-2.5" : "px-0 pt-0"
         }`}
       >
         <nav
           aria-label={lang === "ar" ? "التنقل الرئيسي" : "Navigation principale"}
           className={`pointer-events-auto mx-auto transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             scrolled
-              ? "max-w-7xl rounded-2xl bg-ivory/90 backdrop-blur-2xl border border-taupe/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_14px_40px_-10px_rgba(27,31,38,0.13)] px-4 sm:px-5"
+              ? "max-w-7xl rounded-2xl bg-ivory/92 backdrop-blur-2xl border border-taupe/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_14px_40px_-10px_rgba(27,31,38,0.13)] px-3 sm:px-5"
               : mobileOpen
-              ? "max-w-full bg-ivory border-b border-taupe/18 px-4 sm:px-6 lg:px-8"
-              : "max-w-full bg-gradient-to-b from-[#13171D]/66 via-[#13171D]/30 to-transparent border-b border-white/[0.06] px-4 sm:px-6 lg:px-8"
+              ? "max-w-full bg-ivory border-b border-taupe/18 px-3.5 sm:px-6 lg:px-8"
+              : "max-w-full bg-gradient-to-b from-[#13171D]/68 via-[#13171D]/30 to-transparent border-b border-white/[0.06] px-3.5 sm:px-6 lg:px-8"
           }`}
         >
           <div
-            className={`mx-auto flex items-center justify-between gap-3 transition-all duration-300 ${
-              scrolled ? "h-16" : "max-w-7xl h-[70px]"
+            className={`mx-auto flex items-center justify-between gap-2 sm:gap-3 transition-all duration-300 ${
+              scrolled ? "h-[54px] sm:h-16" : "max-w-7xl h-[58px] sm:h-[70px]"
             }`}
           >
             {/* Brand Monogram & Wordmark */}
@@ -246,7 +251,7 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
             </div>
 
             {/* Right Precision Control Cluster */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {/* Compact Live 24/7 Phone Badge appears neatly when scrolled */}
               <AnimatePresence>
                 {scrolled && (
@@ -276,10 +281,10 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
                     : "Recherche rapide (Cmd+K)"
                 }
                 title={lang === "ar" ? "بحث سريع (Ctrl+K)" : "Recherche rapide (⌘K)"}
-                className={`inline-flex items-center justify-center gap-2 h-9 px-2.5 sm:px-3 rounded-full text-xs font-medium transition-all cursor-pointer border ${
+                className={`inline-flex items-center justify-center gap-2 w-8 h-8 sm:w-auto sm:h-9 px-0 sm:px-3 rounded-full text-xs font-medium transition-all cursor-pointer border ${
                   isLightHeader
-                    ? "bg-white/[0.06] hover:bg-white/[0.13] border-white/15 text-ivory/90"
-                    : "bg-white/80 hover:bg-white border-taupe/24 text-anthracite"
+                    ? "bg-white/[0.07] hover:bg-white/[0.14] border-white/16 text-ivory/92"
+                    : "bg-white/85 hover:bg-white border-taupe/24 text-anthracite"
                 }`}
               >
                 <Search
@@ -339,7 +344,7 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
               <button
                 type="button"
                 onClick={() => setMobileOpen((prev) => !prev)}
-                className={`xl:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer ${
+                className={`xl:hidden inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full border transition-colors cursor-pointer ${
                   isLightHeader
                     ? "bg-white/10 border-white/18 text-ivory"
                     : "bg-white border-taupe/25 text-anthracite"
@@ -366,19 +371,34 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
         </nav>
       </div>
 
-      {/* Architectural Full-Screen Mobile Sheet */}
+      {/* Architectural Full-Viewport Mobile Glass Sheet (Zero header-overlap at any scroll depth) */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -12 }}
+            initial={{ opacity: 0, y: -14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.25, ease: APPLE_EASE }}
-            className={`pointer-events-auto xl:hidden fixed inset-x-0 bottom-0 z-50 bg-ivory/98 backdrop-blur-2xl border-t border-taupe/18 overflow-y-auto ${
-              scrolled ? "top-[74px]" : "top-[106px]"
-            }`}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.24, ease: APPLE_EASE }}
+            className="pointer-events-auto xl:hidden fixed inset-0 z-50 bg-ivory/98 backdrop-blur-2xl flex flex-col overflow-hidden"
           >
-            <div className="max-w-lg mx-auto px-6 py-8 flex flex-col gap-7 pb-28">
+            {/* Dedicated Clean Sheet Top Bar */}
+            <div className="px-4 h-16 border-b border-taupe/18 flex items-center justify-between gap-3 shrink-0 bg-white/75">
+              <LbfLogo variant="navbar" tone="dark" />
+              <div className="flex items-center gap-2">
+                <LanguageSwitcher tone="dark" align="end" />
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label={lang === "ar" ? "إغلاق القائمة" : "Fermer le menu"}
+                  className="w-9 h-9 rounded-full bg-ivory border border-taupe/25 text-anthracite flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" strokeWidth={1.6} />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              <div className="max-w-lg mx-auto px-5 py-6 flex flex-col gap-6 pb-28">
               <div className="flex flex-col divide-y divide-taupe/14">
                 {navLinks.map((item) => (
                   <a
@@ -443,6 +463,7 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
                   </a>
                 </div>
                 <p className="text-ivory/65">{t(HOSPITAL_INFO.location)}</p>
+              </div>
               </div>
             </div>
           </motion.div>

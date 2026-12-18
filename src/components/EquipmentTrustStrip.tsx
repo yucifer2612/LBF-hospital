@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { StaggerGroup, StaggerItem } from "./MotionPrimitives";
 
 const MEDICAL_PARTNERS = [
   {
@@ -73,10 +74,14 @@ export function EquipmentTrustStrip() {
             </p>
           </div>
 
-          <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4">
+          <StaggerGroup
+            stagger={0.055}
+            className="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4"
+          >
             {MEDICAL_PARTNERS.map((partner) => (
-              <div
+              <StaggerItem
                 key={partner.name}
+                y={12}
                 className="group flex flex-col justify-center"
               >
                 <span
@@ -88,9 +93,9 @@ export function EquipmentTrustStrip() {
                 <span className="text-[11px] text-taupe-dark leading-snug mt-0.5 line-clamp-1">
                   {t(partner.detail)}
                 </span>
-              </div>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGroup>
         </div>
       </div>
     </section>
