@@ -407,7 +407,7 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="min-h-screen bg-ivory text-anthracite flex">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-ivory text-anthracite flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-72 shrink-0 sticky top-0 h-screen border-e border-taupe/20">
         {sidebarContent}
@@ -429,7 +429,7 @@ export default function AdminDashboardPage() {
               animate={{ x: 0 }}
               exit={{ x: isRtl ? "100%" : "-100%" }}
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl"
+              className="relative z-10 w-72 max-w-[86vw] h-full shadow-2xl"
             >
               {sidebarContent}
             </motion.div>
@@ -438,20 +438,23 @@ export default function AdminDashboardPage() {
       </AnimatePresence>
 
       {/* Main Content Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 w-full max-w-full overflow-x-clip flex flex-col">
         {/* Top Alabaster Glass Header */}
-        <header className="sticky top-0 z-30 bg-ivory/90 backdrop-blur-xl border-b border-taupe/20 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 bg-ivory/92 backdrop-blur-xl border-b border-taupe/20 px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden w-9 h-9 rounded-full bg-white border border-taupe/25 flex items-center justify-center cursor-pointer"
+              className="lg:hidden w-9 h-9 rounded-full bg-white border border-taupe/25 flex items-center justify-center cursor-pointer shrink-0"
               aria-label="Menu"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
-              <h1 className="editorial-serif text-xl sm:text-2xl text-anthracite truncate">
+            <div className="min-w-0 flex-1">
+              <p className="lg:hidden text-[9.5px] uppercase tracking-[0.15em] text-mineral font-semibold truncate">
+                {lang === "ar" ? roleDef.shortAr : roleDef.shortFr}
+              </p>
+              <h1 className="editorial-serif text-lg sm:text-2xl leading-tight text-anthracite truncate">
                 {lang === "ar"
                   ? MODULE_META[activeModule].ar
                   : MODULE_META[activeModule].fr}
@@ -459,7 +462,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
@@ -475,7 +478,7 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => void loadState()}
-              className="w-9 h-9 rounded-full bg-white hover:bg-ivory-warm border border-taupe/25 text-anthracite flex items-center justify-center cursor-pointer"
+              className="hidden sm:flex w-9 h-9 rounded-full bg-white hover:bg-ivory-warm border border-taupe/25 text-anthracite items-center justify-center cursor-pointer"
               aria-label="Refresh"
             >
               <RefreshCw
@@ -485,35 +488,70 @@ export default function AdminDashboardPage() {
 
             <LanguageSwitcher tone="dark" />
 
-            {/* Executive AI Chat & Voice Triggers */}
-            <button
-              type="button"
-              onClick={() => {
-                setAiTab("chat");
-                setAiOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-anthracite hover:bg-anthracite-soft text-ivory text-xs font-medium cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-wood" />
-              <span className="hidden md:inline">
-                {lang === "ar" ? "المساعد الذكي" : "Executive AI"}
-              </span>
-            </button>
+            {/* Cohesive Executive AI + Voice Pill */}
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-anthracite border border-anthracite">
+              <button
+                type="button"
+                onClick={() => {
+                  setAiTab("chat");
+                  setAiOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full hover:bg-white/10 text-ivory text-xs font-medium cursor-pointer"
+                aria-label="LBF Executive AI"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-champagne" />
+                <span className="hidden md:inline">
+                  {lang === "ar" ? "المساعد" : "AI"}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setAiTab("voice");
-                setAiOpen(true);
-              }}
-              className="w-9 h-9 rounded-full bg-mineral hover:bg-mineral-dark text-white flex items-center justify-center cursor-pointer shadow-sm"
-              aria-label={lang === "ar" ? "المساعد الصوتي" : "Co-Pilote Vocal"}
-              title={lang === "ar" ? "المساعد الصوتي" : "Co-Pilote Vocal"}
-            >
-              <AudioLines className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAiTab("voice");
+                  setAiOpen(true);
+                }}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-mineral hover:bg-mineral-dark text-white flex items-center justify-center cursor-pointer"
+                aria-label={lang === "ar" ? "المساعد الصوتي" : "Co-Pilote Vocal"}
+                title={lang === "ar" ? "المساعد الصوتي" : "Co-Pilote Vocal"}
+              >
+                <AudioLines className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </header>
+
+        {/* Mobile Quick Module Pill Strip (1-tap switching across all role modules!) */}
+        <div className="lg:hidden sticky top-14 z-20 w-full max-w-full min-w-0 bg-ivory/95 backdrop-blur-md border-b border-taupe/18 px-3.5 py-2 overflow-x-auto">
+          <div className="flex items-center gap-1.5 w-max">
+            {allowedModules.map((mod) => {
+              const meta = MODULE_META[mod];
+              const active = activeModule === mod;
+              return (
+                <button
+                  key={mod}
+                  type="button"
+                  onClick={() => navigateSafely(mod)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? "bg-anthracite text-ivory border-anthracite"
+                      : "bg-white text-anthracite border-taupe/22"
+                  }`}
+                >
+                  <span className={active ? "text-champagne" : "text-mineral"}>
+                    {meta.icon}
+                  </span>
+                  <span>{lang === "ar" ? meta.ar : meta.fr}</span>
+                  {mod === "appointments" && pendingCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-wood text-white text-[9.5px] font-semibold">
+                      {pendingCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Live Toast Notification */}
         <AnimatePresence>
@@ -522,16 +560,16 @@ export default function AdminDashboardPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
-              className="fixed bottom-5 end-5 z-[70] flex items-center gap-2 px-4 py-2.5 rounded-full bg-anthracite text-ivory border border-champagne/30 shadow-xl text-xs font-medium"
+              className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:end-5 z-[70] flex items-center justify-center sm:justify-start gap-2 px-4 py-2.5 rounded-full bg-anthracite text-ivory border border-champagne/30 shadow-xl text-xs font-medium"
             >
-              <CheckCircle2 className="w-4 h-4 text-[#7AB3B8]" />
-              <span>{toast}</span>
+              <CheckCircle2 className="w-4 h-4 text-[#7AB3B8] shrink-0" />
+              <span className="truncate">{toast}</span>
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Active Module Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full min-w-0 mx-auto">
           {!snapshot ? (
             <div className="py-20 flex justify-center">
               <Loader2 className="w-6 h-6 animate-spin text-wood" />

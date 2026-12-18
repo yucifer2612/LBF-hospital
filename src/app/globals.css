@@ -36,6 +36,7 @@
   --color-anthracite: var(--brand-dark);
   --color-anthracite-soft: var(--brand-dark-elevated);
   --color-ivory: var(--brand-ivory);
+  --color-ivory-warm: var(--brand-stone);
   --color-stone: var(--brand-stone);
   --color-wood: var(--brand-wood);
   --color-wood-dark: var(--brand-wood-dark);
@@ -43,6 +44,7 @@
   --color-mineral: var(--brand-mineral);
   --color-mineral-dark: var(--brand-mineral-dark);
   --color-mineral-soft: var(--brand-mineral-soft);
+  --color-mineral-tint: var(--brand-mineral-soft);
   --color-clinical: var(--brand-white);
   --color-ink-muted: var(--brand-ink-muted);
   --color-emergency: var(--brand-emergency);
@@ -57,6 +59,7 @@ html {
   scroll-behavior: smooth;
   background-color: var(--brand-ivory);
   color: var(--brand-dark);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -65,7 +68,7 @@ body {
   background-color: var(--brand-ivory);
   color: var(--brand-dark);
   font-family: var(--font-inter), system-ui, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Seamless RTL Arabic typography override */

@@ -130,7 +130,7 @@ export function AdminLoginScreen({
   }));
 
   return (
-    <div className="min-h-screen bg-ivory text-anthracite grid lg:grid-cols-12">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-ivory text-anthracite grid grid-cols-1 lg:grid-cols-12">
       {/* Left Architectural Obsidian Editorial Showcase */}
       <div className="relative hidden lg:flex lg:col-span-5 bg-anthracite text-ivory flex-col justify-between p-10 overflow-hidden">
         <div className="absolute inset-0 opacity-28">
@@ -211,7 +211,7 @@ export function AdminLoginScreen({
       </div>
 
       {/* Right Interactive Sign-In + Instant Role Matrix */}
-      <div className="lg:col-span-7 flex flex-col justify-between p-5 sm:p-8 lg:p-12 overflow-y-auto">
+      <div className="min-w-0 lg:col-span-7 flex flex-col justify-between p-4 sm:p-8 lg:p-12 overflow-y-auto">
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="lg:hidden">
             <LbfLogo tone="dark" />
@@ -255,7 +255,7 @@ export function AdminLoginScreen({
             onSubmit={handleCredentialsSubmit}
             className="p-5 sm:p-6 rounded-2xl bg-white border border-taupe/22 shadow-[0_10px_34px_rgba(27,31,38,0.04)] space-y-4"
           >
-            <div className="grid sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-taupe-dark">
                   {lang === "ar" ? "البريد المهني" : "Email professionnel"}
@@ -334,7 +334,7 @@ export function AdminLoginScreen({
                 </p>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
                 {roleCards.map(({ role, staff }) => {
                   const def = ROLE_DEFINITIONS[role];
                   const isBusy = loadingRole === role;
@@ -344,7 +344,7 @@ export function AdminLoginScreen({
                       type="button"
                       disabled={Boolean(loadingRole)}
                       onClick={() => handleRolePreview(role)}
-                      className="group text-start p-3.5 rounded-2xl bg-white hover:bg-anthracite hover:text-ivory border border-taupe/22 hover:border-anthracite transition-all duration-200 cursor-pointer flex items-start gap-3 shadow-[0_2px_10px_rgba(27,31,38,0.03)]"
+                      className="min-w-0 overflow-hidden group text-start p-3.5 rounded-2xl bg-white hover:bg-anthracite hover:text-ivory border border-taupe/22 hover:border-anthracite transition-all duration-200 cursor-pointer flex items-start gap-3 shadow-[0_2px_10px_rgba(27,31,38,0.03)]"
                     >
                       <span className="w-9 h-9 rounded-xl bg-ivory-warm group-hover:bg-white/12 text-mineral group-hover:text-champagne flex items-center justify-center shrink-0 transition-colors">
                         {isBusy ? (

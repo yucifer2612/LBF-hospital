@@ -52,7 +52,11 @@ export interface ModuleCommonProps {
   snapshot: HospitalOperationalSnapshot;
   staff: StaffAccount;
   tursoConnected: boolean;
-  onMutate: (action: string, payload: Record<string, unknown>, toastMsg?: string) => Promise<void>;
+  onMutate: (
+    action: string,
+    payload: Record<string, unknown>,
+    toastMsg?: string
+  ) => Promise<void>;
   onNavigateModule: (mod: AdminModuleId) => void;
   onOpenAi: (tab: "chat" | "voice") => void;
 }
@@ -146,7 +150,6 @@ export function OverviewModule({
     nameAr: string;
     metricFr: string;
     metricAr: string;
-    tone: "mineral" | "wood" | "anthracite" | "crimson";
     target: AdminModuleId;
   }[] = [
     {
@@ -155,7 +158,6 @@ export function OverviewModule({
       nameAr: "إقامة الطاقم الطبي المناوب",
       metricFr: "Équipe de garde 24/7 présente",
       metricAr: "فريق المداومة 24/24 جاهز",
-      tone: "mineral",
       target: "schedule",
     },
     {
@@ -164,101 +166,93 @@ export function OverviewModule({
       nameAr: "الأجنحة الخاصة VIP والإدارة",
       metricFr: `${freeVip.length}/${vipSuites.length} Suites VIP disponibles`,
       metricAr: `${freeVip.length}/${vipSuites.length} أجنحة VIP شاغرة`,
-      tone: "wood",
       target: "beds",
     },
     {
       level: "Étage 3",
-      nameFr: "Hospitalisation & Chambres Hillrom (301–312)",
+      nameFr: "Hospitalisation & Chambres Hillrom",
       nameAr: "الاستشفاء وغرف Hillrom (301–312)",
       metricFr: `${snapshot.rooms.filter((r) => r.floor === 3 && r.status === "available").length} libre(s) • Suivi chirurgical`,
       metricAr: `${snapshot.rooms.filter((r) => r.floor === 3 && r.status === "available").length} شاغرة • متابعة جراحية`,
-      tone: "mineral",
       target: "beds",
     },
     {
       level: "Étage 2",
-      nameFr: "Centre PMA Confidentiel & Maternité (201–206)",
-      nameAr: "مركز PMA السري وغرف الولادة (201–206)",
+      nameFr: "Centre PMA Confidentiel & Maternité",
+      nameAr: "مركز PMA السري وغرف الولادة",
       metricFr: perms.canViewPmaConfidential
         ? `${snapshot.pmaCases.length} dossiers PMA actifs`
         : "Accès confidentiel restreint",
       metricAr: perms.canViewPmaConfidential
         ? `${snapshot.pmaCases.length} ملفات PMA نشطة`
         : "ولوج سري محصور",
-      tone: "wood",
       target: perms.canViewPmaConfidential ? "pma" : "beds",
     },
     {
       level: "Étage 1",
-      nameFr: "Blocs Opératoires ALVO & Salles d'Accouchement",
+      nameFr: "Blocs Opératoires ALVO & Maternité",
       nameAr: "قاعات العمليات ALVO والولادة بدون ألم",
       metricFr: `${snapshot.orSchedule.length} créneaux chirurgie & maternité`,
       metricAr: `${snapshot.orSchedule.length} تدخلات مبرمجة ومداومة`,
-      tone: "anthracite",
       target: "beds",
     },
     {
       level: "RDC (0)",
-      nameFr: "Urgences 24/7, Accueil, Consultations & Endoscopie",
-      nameAr: "الاستعجالات 24/24، الاستقبال والتنظير Fujifilm",
+      nameFr: "Urgences 24/7, Accueil & Endoscopie",
+      nameAr: "الاستعجالات 24/24، الاستقبال والتنظير",
       metricFr: `${pendingApts.length} RDV en attente • ${urgentApts.length} urgent(s)`,
       metricAr: `${pendingApts.length} مواعيد بانتظار التأكيد • ${urgentApts.length} مستعجل`,
-      tone: urgentApts.length > 0 ? "crimson" : "mineral",
       target: "appointments",
     },
     {
-      level: "Niveau -1",
-      nameFr: "Radiologie Siemens Healthineers & Laboratoire",
+      level: "Niv. -1",
+      nameFr: "Radiologie Siemens & Laboratoire",
       nameAr: "الأشعة Siemens Healthineers والمخبر",
-      metricFr: `${pendingReports.length} rapport(s) à publier • ${criticalPharmacy.length} alerte(s) pharmacie`,
-      metricAr: `${pendingReports.length} تقارير للنشر • ${criticalPharmacy.length} تنبيه صيدلية`,
-      tone: pendingReports.length > 0 ? "wood" : "mineral",
+      metricFr: `${pendingReports.length} rapport(s) à publier • ${criticalPharmacy.length} alerte(s)`,
+      metricAr: `${pendingReports.length} تقارير للنشر • ${criticalPharmacy.length} تنبيه`,
       target: "diagnostic",
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Executive Welcome + Voice Briefing Hero Strip */}
-      <div className="rounded-3xl bg-anthracite text-ivory p-5 sm:p-7 border border-white/10 shadow-[0_18px_50px_rgba(27,31,38,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="space-y-1.5">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-champagne">
+      <div className="w-full min-w-0 overflow-hidden rounded-2xl sm:rounded-3xl bg-anthracite text-ivory p-4 sm:p-7 border border-white/10 shadow-[0_16px_44px_rgba(27,31,38,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
+        <div className="space-y-1.5 min-w-0">
+          <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-champagne truncate">
             {lang === "ar"
-              ? `لوحة القيادة الحية • ${ROLE_DEFINITIONS[staff.role].labelAr}`
-              : `CENTRE DE COMMANDEMENT • ${ROLE_DEFINITIONS[staff.role].labelFr}`}
+              ? `لوحة القيادة • ${ROLE_DEFINITIONS[staff.role].labelAr}`
+              : `COMMANDEMENT • ${ROLE_DEFINITIONS[staff.role].labelFr}`}
           </p>
-          <h2 className="editorial-serif text-2xl sm:text-3xl text-ivory">
+          <h2 className="editorial-serif text-2xl sm:text-3xl leading-tight text-ivory break-words">
             {lang === "ar"
               ? `أهلاً بك، ${staff.nameAr}`
               : `Bonjour, ${staff.nameFr}`}
           </h2>
-          <p className="text-xs sm:text-sm text-ivory/72 max-w-2xl">
+          <p className="text-xs sm:text-sm text-ivory/72 max-w-2xl leading-relaxed">
             {lang === "ar"
-              ? "نظرة لحظية على الطوابق السبعة، المواعيد الواردة من الموقع ومساعد LBF، إشغال الأجنحة VIP وقاعات العمليات."
-              : "Supervision en temps réel des 7 niveaux, des demandes LBF Care, des Suites VIP, des blocs ALVO et du plateau diagnostic Siemens."}
+              ? "متابعة لحظية للطوابق السبعة، حجوزات LBF Care، الأجنحة VIP وقاعات العمليات."
+              : "Supervision en temps réel des 7 niveaux, des demandes LBF Care, des Suites VIP et du plateau Siemens."}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 shrink-0 w-full lg:w-auto">
           <button
             type="button"
             onClick={() => onOpenAi("voice")}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-mineral hover:bg-mineral-dark border border-[#7AB3B8]/40 text-ivory text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-mineral hover:bg-mineral-dark border border-[#7AB3B8]/40 text-ivory text-xs sm:text-sm font-medium transition-colors cursor-pointer"
           >
-            <AudioLines className="w-4 h-4" strokeWidth={1.6} />
+            <AudioLines className="w-4 h-4 shrink-0" strokeWidth={1.6} />
             <span>
-              {lang === "ar"
-                ? "ملخص الصباح الصوتي"
-                : "Briefing Matinal Vocal"}
+              {lang === "ar" ? "ملخص الصباح الصوتي" : "Briefing Matinal Vocal"}
             </span>
           </button>
           <button
             type="button"
             onClick={() => onOpenAi("chat")}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-wood hover:bg-wood-dark text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-wood hover:bg-wood-dark text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
           >
-            <Sparkles className="w-4 h-4" strokeWidth={1.6} />
+            <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.6} />
             <span>
               {lang === "ar" ? "مساعد LBF التنفيذي" : "LBF Executive AI"}
             </span>
@@ -266,50 +260,53 @@ export function OverviewModule({
         </div>
       </div>
 
-      {/* 4 Crisp KPI Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      {/* 4 Crisp KPI Metric Cards (Strict min-w-0 & tight mobile scale) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 w-full min-w-0">
         <button
           type="button"
           onClick={() => onNavigateModule("appointments")}
-          className="text-start p-4 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
+          className="min-w-0 overflow-hidden text-start p-3.5 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
         >
-          <div className="flex items-center justify-between">
-            <span className="w-9 h-9 rounded-xl bg-ivory-warm text-mineral flex items-center justify-center">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-ivory-warm text-mineral flex items-center justify-center shrink-0">
               <Calendar className="w-4 h-4" strokeWidth={1.5} />
             </span>
             {pendingApts.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-wood/15 text-wood-dark text-[10.5px] font-semibold">
-                {pendingApts.length} {lang === "ar" ? "جديد" : "en attente"}
+              <span className="px-2 py-0.5 rounded-full bg-wood/15 text-wood-dark text-[10px] font-semibold truncate max-w-[95px]">
+                {pendingApts.length} {lang === "ar" ? "معلّق" : "en attente"}
               </span>
             )}
           </div>
-          <p className="editorial-serif text-3xl text-anthracite">
+          <p className="editorial-serif text-2xl sm:text-3xl text-anthracite leading-none pt-1">
             {snapshot.appointments.length}
           </p>
-          <p className="text-xs text-ink-muted">
-            {lang === "ar" ? "المواعيد المسجّلة" : "Rendez-vous actifs"}
+          <p className="text-[11px] sm:text-xs text-ink-muted leading-snug">
+            {lang === "ar" ? "المواعيد النشطة" : "Rendez-vous actifs"}
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateModule("beds")}
-          className="text-start p-4 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
+          className="min-w-0 overflow-hidden text-start p-3.5 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
         >
-          <div className="flex items-center justify-between">
-            <span className="w-9 h-9 rounded-xl bg-ivory-warm text-wood-dark flex items-center justify-center">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-ivory-warm text-wood-dark flex items-center justify-center shrink-0">
               <BedDouble className="w-4 h-4" strokeWidth={1.5} />
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-mineral-tint text-mineral text-[10.5px] font-semibold">
+            <span className="px-2 py-0.5 rounded-full bg-mineral-tint text-mineral text-[10px] font-semibold shrink-0">
               {freeVip.length}/{vipSuites.length} VIP
             </span>
           </div>
-          <p className="editorial-serif text-3xl text-anthracite">
-            {Math.round((occupiedRooms.length / Math.max(1, snapshot.rooms.length)) * 100)}%
+          <p className="editorial-serif text-2xl sm:text-3xl text-anthracite leading-none pt-1">
+            {Math.round(
+              (occupiedRooms.length / Math.max(1, snapshot.rooms.length)) * 100
+            )}
+            %
           </p>
-          <p className="text-xs text-ink-muted">
+          <p className="text-[11px] sm:text-xs text-ink-muted leading-snug">
             {lang === "ar"
-              ? "إشغال الغرف والأجنحة VIP"
+              ? "إشغال الغرف والأجنحة"
               : "Occupation Suites & Chambres"}
           </p>
         </button>
@@ -319,26 +316,28 @@ export function OverviewModule({
           onClick={() =>
             onNavigateModule(perms.canViewPmaConfidential ? "pma" : "beds")
           }
-          className="text-start p-4 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
+          className="min-w-0 overflow-hidden text-start p-3.5 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
         >
-          <div className="flex items-center justify-between">
-            <span className="w-9 h-9 rounded-xl bg-ivory-warm text-anthracite flex items-center justify-center">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-ivory-warm text-anthracite flex items-center justify-center shrink-0">
               <Microscope className="w-4 h-4" strokeWidth={1.5} />
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-ivory-warm text-taupe-dark text-[10.5px] font-semibold">
+            <span className="px-2 py-0.5 rounded-full bg-ivory-warm text-taupe-dark text-[10px] font-semibold shrink-0">
               {lang === "ar" ? "الطابق 2" : "Étage 2"}
             </span>
           </div>
-          <p className="editorial-serif text-3xl text-anthracite">
-            {perms.canViewPmaConfidential ? snapshot.pmaCases.length : snapshot.orSchedule.length}
+          <p className="editorial-serif text-2xl sm:text-3xl text-anthracite leading-none pt-1">
+            {perms.canViewPmaConfidential
+              ? snapshot.pmaCases.length
+              : snapshot.orSchedule.length}
           </p>
-          <p className="text-xs text-ink-muted">
+          <p className="text-[11px] sm:text-xs text-ink-muted leading-snug">
             {perms.canViewPmaConfidential
               ? lang === "ar"
-                ? "ملفات مركز PMA السرية"
+                ? "ملفات PMA السرية"
                 : "Dossiers PMA Confidentiels"
               : lang === "ar"
-              ? "برنامج قاعات العمليات ALVO"
+              ? "برنامج العمليات ALVO"
               : "Programme Blocs ALVO"}
           </p>
         </button>
@@ -346,52 +345,55 @@ export function OverviewModule({
         <button
           type="button"
           onClick={() => onNavigateModule("diagnostic")}
-          className="text-start p-4 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
+          className="min-w-0 overflow-hidden text-start p-3.5 sm:p-5 rounded-2xl bg-white border border-taupe/22 hover:border-wood/55 transition-colors cursor-pointer space-y-2"
         >
-          <div className="flex items-center justify-between">
-            <span className="w-9 h-9 rounded-xl bg-ivory-warm text-mineral flex items-center justify-center">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-ivory-warm text-mineral flex items-center justify-center shrink-0">
               <ScanLine className="w-4 h-4" strokeWidth={1.5} />
             </span>
             {pendingReports.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-wood/15 text-wood-dark text-[10.5px] font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-wood/15 text-wood-dark text-[10px] font-semibold shrink-0">
                 {pendingReports.length} {lang === "ar" ? "للنشر" : "à publier"}
               </span>
             )}
           </div>
-          <p className="editorial-serif text-3xl text-anthracite">
-            {snapshot.diagnosticReports.filter((r) => r.status === "published").length}/
-            {snapshot.diagnosticReports.length}
+          <p className="editorial-serif text-2xl sm:text-3xl text-anthracite leading-none pt-1">
+            {
+              snapshot.diagnosticReports.filter((r) => r.status === "published")
+                .length
+            }
+            /{snapshot.diagnosticReports.length}
           </p>
-          <p className="text-xs text-ink-muted">
+          <p className="text-[11px] sm:text-xs text-ink-muted leading-snug">
             {lang === "ar"
-              ? "تقارير المخبر والسكانير المنشورة"
+              ? "تقارير المخبر والسكانير"
               : "Bilans & Scanners publiés"}
           </p>
         </button>
       </div>
 
       {/* Live 7-Floor Command Stack + Urgent Queue */}
-      <div className="grid lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 w-full min-w-0">
+        <div className="min-w-0 overflow-hidden lg:col-span-7 rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
               <h3 className="heading-sans text-sm font-semibold text-anthracite flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-mineral" />
-                <span>
+                <Building2 className="w-4 h-4 text-mineral shrink-0" />
+                <span className="leading-snug">
                   {lang === "ar"
-                    ? "خريطة القيادة الحية — 7 طوابق طبية"
-                    : "Supervision Directe — Les 7 Niveaux LBF"}
+                    ? "خريطة القيادة الحية — 7 طوابق"
+                    : "Supervision Directe — 7 Niveaux"}
                 </span>
               </h3>
               <p className="text-[11px] text-ink-muted mt-0.5">
                 {lang === "ar"
-                  ? "اضغط على أي طابق للانتقال مباشرة إلى وحدته التشغيلية."
-                  : "Cliquez sur un niveau pour ouvrir directement son tableau opérationnel."}
+                  ? "اضغط على أي طابق للانتقال إلى وحدته التشغيلية."
+                  : "Touchez un niveau pour ouvrir son tableau opérationnel."}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-mineral">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-mineral shrink-0 pt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-mineral animate-pulse" />
-              <span>{lang === "ar" ? "مباشر" : "Temps réel"}</span>
+              <span>{lang === "ar" ? "مباشر" : "Direct"}</span>
             </span>
           </div>
 
@@ -401,17 +403,17 @@ export function OverviewModule({
                 key={fl.level}
                 type="button"
                 onClick={() => onNavigateModule(fl.target)}
-                className="w-full text-start p-3 rounded-xl bg-ivory/75 hover:bg-ivory-warm border border-taupe/18 hover:border-wood/45 transition-all flex items-center justify-between gap-3 cursor-pointer group"
+                className="w-full min-w-0 text-start p-2.5 sm:p-3 rounded-xl bg-ivory/75 hover:bg-ivory-warm border border-taupe/18 hover:border-wood/45 transition-all flex items-center justify-between gap-2.5 cursor-pointer group"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-16 text-center py-1 rounded-lg bg-anthracite text-champagne text-[10.5px] font-semibold shrink-0">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                  <span className="w-14 sm:w-16 text-center py-1 rounded-lg bg-anthracite text-champagne text-[10px] font-semibold shrink-0">
                     {fl.level}
                   </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-anthracite truncate">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-anthracite leading-snug line-clamp-1">
                       {lang === "ar" ? fl.nameAr : fl.nameFr}
                     </p>
-                    <p className="text-[11px] text-ink-muted truncate">
+                    <p className="text-[11px] text-ink-muted leading-snug line-clamp-1">
                       {lang === "ar" ? fl.metricAr : fl.metricFr}
                     </p>
                   </div>
@@ -422,19 +424,19 @@ export function OverviewModule({
           </div>
         </div>
 
-        {/* Right Priority Stream: Pending Bookings & Operational Alerts */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
+        {/* Right Priority Stream */}
+        <div className="min-w-0 lg:col-span-5 space-y-4">
+          <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="heading-sans text-sm font-semibold text-anthracite">
                 {lang === "ar"
                   ? "أحدث الطلبات الواردة"
-                  : "Demandes prioritaires récentes"}
+                  : "Demandes prioritaires"}
               </h3>
               <button
                 type="button"
                 onClick={() => onNavigateModule("appointments")}
-                className="text-xs font-medium text-mineral hover:text-wood-dark cursor-pointer"
+                className="text-xs font-medium text-mineral hover:text-wood-dark cursor-pointer shrink-0"
               >
                 {lang === "ar" ? "عرض الكل" : "Tout voir"}
               </button>
@@ -444,21 +446,24 @@ export function OverviewModule({
               {snapshot.appointments.slice(0, 4).map((apt) => (
                 <div
                   key={apt.id}
-                  className="p-3 rounded-xl bg-ivory border border-taupe/18 flex items-start justify-between gap-2.5"
+                  className="p-3 rounded-xl bg-ivory border border-taupe/18 flex items-start justify-between gap-2 min-w-0"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {apt.isUrgent && (
                         <span className="w-2 h-2 rounded-full bg-emergency animate-pulse shrink-0" />
                       )}
                       <p className="text-xs font-semibold text-anthracite truncate">
                         {apt.patientName}
                       </p>
-                      <span className="text-[10px] font-mono text-taupe-dark" dir="ltr">
+                      <span
+                        className="text-[10px] font-mono text-taupe-dark"
+                        dir="ltr"
+                      >
                         {apt.reference}
                       </span>
                     </div>
-                    <p className="text-[11px] text-ink-muted truncate mt-0.5">
+                    <p className="text-[11px] text-ink-muted line-clamp-1 mt-0.5">
                       {lang === "ar" ? apt.specialtyAr : apt.specialtyFr} •{" "}
                       {apt.preferredDay}
                     </p>
@@ -475,23 +480,22 @@ export function OverviewModule({
             </div>
           </div>
 
-          {/* Pharmacy & Diagnostic Alert Box */}
-          <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-3">
+          <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-3">
             <h3 className="heading-sans text-sm font-semibold text-anthracite flex items-center gap-2">
-              <Activity className="w-4 h-4 text-wood-dark" />
+              <Activity className="w-4 h-4 text-wood-dark shrink-0" />
               <span>
                 {lang === "ar"
                   ? "تنبيهات التشغيل والجاهزية"
-                  : "Points d'attention opérationnels"}
+                  : "Points d'attention"}
               </span>
             </h3>
             <div className="space-y-2 text-xs">
               {criticalPharmacy.map((ph) => (
                 <div
                   key={ph.id}
-                  className="p-2.5 rounded-xl bg-ivory-warm border border-wood/25 flex items-center justify-between gap-2"
+                  className="p-2.5 rounded-xl bg-ivory-warm border border-wood/25 flex items-center justify-between gap-2 min-w-0"
                 >
-                  <span className="text-anthracite truncate">
+                  <span className="text-anthracite leading-snug line-clamp-2 min-w-0 flex-1">
                     {lang === "ar" ? ph.nameAr : ph.nameFr}
                   </span>
                   <span
@@ -560,14 +564,17 @@ export function AppointmentsModule({
   }, [snapshot.appointments, filter, search]);
 
   const handleExportCsv = () => {
-    const header = "Reference,Patient,Telephone,Service,Medecin,Jour,Statut,Urgent\n";
+    const header =
+      "Reference,Patient,Telephone,Service,Medecin,Jour,Statut,Urgent\n";
     const rows = filtered
       .map(
         (a) =>
           `"${a.reference}","${a.patientName}","${a.patientPhone}","${a.specialtyFr}","${a.doctorName || ""}","${a.preferredDay}","${a.status}","${a.isUrgent ? "OUI" : "NON"}"`
       )
       .join("\n");
-    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([header + rows], {
+      type: "text/csv;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -602,17 +609,20 @@ export function AppointmentsModule({
   };
 
   const sourceLabel = (s: string) => {
-    if (s === "lbf_care_chat") return lang === "ar" ? "شات LBF Care" : "LBF Care Chat";
-    if (s === "lbf_care_voice") return lang === "ar" ? "صوت LBF Care" : "LBF Care Vocal";
-    if (s === "reception_desk") return lang === "ar" ? "الاستقبال" : "Accueil RDC";
+    if (s === "lbf_care_chat")
+      return lang === "ar" ? "شات LBF Care" : "LBF Care Chat";
+    if (s === "lbf_care_voice")
+      return lang === "ar" ? "صوت LBF Care" : "LBF Care Vocal";
+    if (s === "reception_desk")
+      return lang === "ar" ? "الاستقبال" : "Accueil RDC";
     return lang === "ar" ? "تقويم الموقع" : "Site Web";
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0">
       {/* Toolbar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full min-w-0">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-taupe absolute start-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -620,28 +630,28 @@ export function AppointmentsModule({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
               lang === "ar"
-                ? "ابحث بالاسم، المرجع RDV-LBF، الهاتف أو القسم..."
-                : "Rechercher par patient, RDV-LBF, téléphone ou service..."
+                ? "بحث بالاسم، المرجع، الهاتف..."
+                : "Rechercher patient, RDV-LBF, tél..."
             }
             className="w-full ps-10 pe-4 py-2.5 rounded-full bg-white border border-taupe/25 text-xs sm:text-sm text-anthracite focus:border-wood outline-none"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-ivory-warm border border-taupe/25 text-xs font-medium text-anthracite cursor-pointer"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-white hover:bg-ivory-warm border border-taupe/25 text-xs font-medium text-anthracite cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{lang === "ar" ? "تصدير CSV" : "Exporter CSV"}</span>
+            <span>{lang === "ar" ? "CSV" : "CSV"}</span>
           </button>
 
           {perms.canManageAppointments && (
             <button
               type="button"
               onClick={() => setCreating((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-anthracite hover:bg-mineral text-ivory text-xs font-semibold cursor-pointer transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-anthracite hover:bg-mineral text-ivory text-xs font-semibold cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{lang === "ar" ? "موعد جديد" : "Nouveau RDV"}</span>
@@ -654,31 +664,33 @@ export function AppointmentsModule({
       {creating && (
         <form
           onSubmit={handleCreate}
-          className="p-4 sm:p-5 rounded-2xl bg-white border border-wood/35 shadow-sm grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+          className="p-4 sm:p-5 rounded-2xl bg-white border border-wood/35 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end min-w-0"
         >
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0 sm:col-span-2 lg:col-span-1">
             <label className="text-[10.5px] font-semibold uppercase text-taupe-dark">
               {lang === "ar" ? "القسم" : "Service"}
             </label>
-            <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
-              {Object.values(SPECIALTIES).slice(0, 6).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setNewSpec(s.id)}
-                  className={`px-2 py-1 rounded-full text-[10.5px] border cursor-pointer ${
-                    newSpec === s.id
-                      ? "bg-anthracite text-ivory border-anthracite"
-                      : "bg-ivory text-anthracite border-taupe/25"
-                  }`}
-                >
-                  {lang === "ar" ? s.name.ar : s.name.fr}
-                </button>
-              ))}
+            <div className="flex flex-wrap gap-1">
+              {Object.values(SPECIALTIES)
+                .slice(0, 6)
+                .map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setNewSpec(s.id)}
+                    className={`px-2 py-1 rounded-full text-[10.5px] border cursor-pointer ${
+                      newSpec === s.id
+                        ? "bg-anthracite text-ivory border-anthracite"
+                        : "bg-ivory text-anthracite border-taupe/25"
+                    }`}
+                  >
+                    {lang === "ar" ? s.name.ar : s.name.fr}
+                  </button>
+                ))}
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label className="text-[10.5px] font-semibold uppercase text-taupe-dark">
               {lang === "ar" ? "اسم المريض" : "Nom du patient"}
             </label>
@@ -692,7 +704,7 @@ export function AppointmentsModule({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label className="text-[10.5px] font-semibold uppercase text-taupe-dark">
               {lang === "ar" ? "الهاتف" : "Téléphone"}
             </label>
@@ -707,7 +719,7 @@ export function AppointmentsModule({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label className="text-[10.5px] font-semibold uppercase text-taupe-dark">
               {lang === "ar" ? "اليوم" : "Jour souhaité"}
             </label>
@@ -741,8 +753,8 @@ export function AppointmentsModule({
         </form>
       )}
 
-      {/* Status Filter Pills */}
-      <div className="flex flex-wrap gap-1.5">
+      {/* Status Filter Pills (clean horizontal scroll on small phones) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
         {(
           [
             { id: "all", fr: "Tous", ar: "الكل" },
@@ -757,7 +769,7 @@ export function AppointmentsModule({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+            className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
               filter === tab.id
                 ? "bg-anthracite text-ivory border-anthracite"
                 : "bg-white text-anthracite border-taupe/22 hover:border-wood"
@@ -769,9 +781,9 @@ export function AppointmentsModule({
       </div>
 
       {/* Appointments List */}
-      <div className="space-y-3">
+      <div className="space-y-3 w-full min-w-0">
         {filtered.length === 0 ? (
-          <div className="p-10 rounded-2xl bg-white border border-taupe/20 text-center text-sm text-ink-muted">
+          <div className="p-8 rounded-2xl bg-white border border-taupe/20 text-center text-sm text-ink-muted">
             {lang === "ar"
               ? "لا توجد مواعيد مطابقة لهذا الفلتر حالياً."
               : "Aucun rendez-vous ne correspond à ce filtre."}
@@ -789,45 +801,45 @@ export function AppointmentsModule({
             return (
               <div
                 key={apt.id}
-                className="p-4 sm:p-5 rounded-2xl bg-white border border-taupe/22 shadow-[0_2px_12px_rgba(27,31,38,0.03)] space-y-3"
+                className="min-w-0 overflow-hidden p-4 sm:p-5 rounded-2xl bg-white border border-taupe/22 shadow-[0_2px_12px_rgba(27,31,38,0.03)] space-y-3"
               >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 min-w-0">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full bg-ivory border border-taupe/25 text-anthracite"
+                        className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-ivory border border-taupe/25 text-anthracite"
                         dir="ltr"
                       >
                         {apt.reference}
                       </span>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${STATUS_BADGE[apt.status].cls}`}
+                        className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold ${STATUS_BADGE[apt.status].cls}`}
                       >
                         {lang === "ar"
                           ? STATUS_BADGE[apt.status].ar
                           : STATUS_BADGE[apt.status].fr}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-ivory-warm text-taupe-dark text-[10.5px] font-medium">
+                      <span className="px-2 py-0.5 rounded-full bg-ivory-warm text-taupe-dark text-[10px] font-medium">
                         {sourceLabel(apt.source)}
                       </span>
                       {apt.isUrgent && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emergency text-white text-[10.5px] font-semibold">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emergency text-white text-[10px] font-semibold">
                           <AlertTriangle className="w-3 h-3" />
                           <span>{lang === "ar" ? "مستعجل" : "Urgent"}</span>
                         </span>
                       )}
                     </div>
 
-                    <h4 className="heading-sans text-sm sm:text-base font-semibold text-anthracite pt-0.5">
+                    <h4 className="heading-sans text-sm sm:text-base font-semibold text-anthracite break-words">
                       {apt.patientName}{" "}
                       <span
-                        className="text-xs font-normal text-mineral ms-1"
+                        className="text-xs font-normal text-mineral ms-1 inline-block"
                         dir="ltr"
                       >
                         ({apt.patientPhone})
                       </span>
                     </h4>
-                    <p className="text-xs text-ink-muted">
+                    <p className="text-xs text-ink-muted leading-relaxed break-words">
                       <strong className="text-anthracite font-medium">
                         {lang === "ar" ? apt.specialtyAr : apt.specialtyFr}
                       </strong>
@@ -836,12 +848,12 @@ export function AppointmentsModule({
                       {apt.specificTime ? `(${apt.specificTime})` : ""}
                     </p>
                     {apt.notes && (
-                      <p className="text-xs text-taupe-dark italic">
+                      <p className="text-xs text-taupe-dark italic break-words">
                         « {apt.notes} »
                       </p>
                     )}
                     {apt.clinicalNote && (
-                      <div className="mt-1.5 p-2.5 rounded-xl bg-mineral-tint/70 border border-mineral/20 text-xs text-anthracite">
+                      <div className="mt-1.5 p-2.5 rounded-xl bg-mineral-tint/70 border border-mineral/20 text-xs text-anthracite break-words">
                         <strong className="text-mineral font-semibold">
                           {lang === "ar" ? "ملاحظة الطبيب:" : "Note clinique :"}
                         </strong>{" "}
@@ -850,9 +862,8 @@ export function AppointmentsModule({
                     )}
                   </div>
 
-                  {/* Action Controls */}
                   {perms.canManageAppointments && (
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:pt-0 shrink-0">
                       {apt.status === "pending" && (
                         <button
                           type="button"
@@ -887,7 +898,9 @@ export function AppointmentsModule({
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-anthracite hover:bg-anthracite-soft text-ivory text-[11px] font-semibold cursor-pointer"
                         >
                           <UserCheck className="w-3.5 h-3.5" />
-                          <span>{lang === "ar" ? "تسجيل حضور" : "Check-in"}</span>
+                          <span>
+                            {lang === "ar" ? "تسجيل حضور" : "Check-in"}
+                          </span>
                         </button>
                       )}
 
@@ -939,7 +952,6 @@ export function AppointmentsModule({
                   )}
                 </div>
 
-                {/* Inline Doctor Clinical Note Editor */}
                 {editingNoteId === apt.id && (
                   <div className="pt-2 border-t border-taupe/15 flex flex-col sm:flex-row gap-2">
                     <input
@@ -994,14 +1006,14 @@ export function ScheduleModule({ staff }: ModuleCommonProps) {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5 w-full min-w-0">
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-4">
+        <div className="space-y-3">
           <div>
             <h3 className="heading-sans text-sm font-semibold text-anthracite">
               {lang === "ar"
-                ? "جدول الاستشارات الأسبوعي المتزامن مع الموقع"
-                : "Planning Hebdomadaire Synchronisé avec le Site Public"}
+                ? "جدول الاستشارات الأسبوعي المتزامن"
+                : "Planning Hebdomadaire Synchronisé"}
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
               {lang === "ar"
@@ -1010,13 +1022,13 @@ export function ScheduleModule({ staff }: ModuleCommonProps) {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {DAYS_OF_WEEK.map((d) => (
               <button
                 key={d.key}
                 type="button"
                 onClick={() => setActiveDay(d.key)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
                   activeDay === d.key
                     ? "bg-anthracite text-ivory border-anthracite"
                     : "bg-ivory text-anthracite border-taupe/25 hover:border-wood"
@@ -1028,31 +1040,31 @@ export function ScheduleModule({ staff }: ModuleCommonProps) {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full min-w-0">
           {slots.map((slot) => (
             <div
               key={slot.id}
-              className={`p-4 rounded-xl border space-y-1.5 ${
+              className={`min-w-0 overflow-hidden p-3.5 sm:p-4 rounded-xl border space-y-1.5 ${
                 slot.featured
                   ? "bg-mineral-tint/60 border-mineral/30"
                   : "bg-ivory border-taupe/20"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-anthracite">
+                <p className="text-xs font-semibold text-anthracite leading-snug">
                   {lang === "ar" ? slot.serviceTitle.ar : slot.serviceTitle.fr}
                 </p>
                 {slot.featured && (
-                  <span className="px-2 py-0.5 rounded-full bg-mineral text-white text-[10px] font-semibold">
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-mineral text-white text-[10px] font-semibold">
                     {lang === "ar" ? "مميز" : "Clé"}
                   </span>
                 )}
               </div>
               <p className="text-xs text-wood-dark font-medium flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span>{lang === "ar" ? slot.hours.ar : slot.hours.fr}</span>
               </p>
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-[11px] text-ink-muted leading-snug">
                 {lang === "ar" ? slot.location.ar : slot.location.fr}
               </p>
             </div>
@@ -1060,20 +1072,20 @@ export function ScheduleModule({ staff }: ModuleCommonProps) {
         </div>
       </div>
 
-      {/* Verified Medical Team Roster */}
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
+      {/* Verified Medical Team Roster (Fixed mobile width + natural wrapping!) */}
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-4">
         <h3 className="heading-sans text-sm font-semibold text-anthracite">
           {lang === "ar"
-            ? "الطاقم الطبي المعتمد في LBF"
-            : "Corps Médical Vérifié — LBF Private Hospital"}
+            ? "الطاقم الطبي المعتمد — LBF"
+            : "Corps Médical Vérifié — LBF"}
         </h3>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full min-w-0">
           {MEDICAL_TEAM.map((doc) => {
             const isSelf = staff.doctorProfileId === doc.id;
             return (
               <div
                 key={doc.id}
-                className={`p-3.5 rounded-xl border flex items-center gap-3 ${
+                className={`min-w-0 overflow-hidden p-3.5 rounded-xl border flex items-center gap-3 ${
                   isSelf
                     ? "bg-ivory-warm border-wood/45"
                     : "bg-ivory border-taupe/20"
@@ -1087,14 +1099,14 @@ export function ScheduleModule({ staff }: ModuleCommonProps) {
                     objectPosition={doc.objectPosition || "center 18%"}
                   />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-anthracite truncate">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-xs font-semibold text-anthracite leading-snug break-words">
                     {lang === "ar" ? doc.name.ar : doc.name.fr}
                   </p>
-                  <p className="text-[11px] text-wood-dark truncate">
+                  <p className="text-[11px] text-wood-dark leading-snug line-clamp-2">
                     {lang === "ar" ? doc.role.ar : doc.role.fr}
                   </p>
-                  <span className="inline-flex items-center gap-1 text-[10px] text-mineral font-medium mt-0.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] text-mineral font-medium pt-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-mineral" />
                     <span>{lang === "ar" ? "نشط" : "Actif"}</span>
                   </span>
@@ -1125,36 +1137,36 @@ export function BedsAndOrModule({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5 w-full min-w-0">
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-4">
+        <div className="space-y-3">
           <div>
             <h3 className="heading-sans text-sm font-semibold text-anthracite">
               {lang === "ar"
-                ? "لوحة الغرف والأجنحة الفاخرة VIP (الطوابق 2 – 4)"
-                : "Tableau des Chambres & Suites Privées VIP (Étages 2 à 4)"}
+                ? "لوحة الغرف والأجنحة VIP (الطوابق 2 – 4)"
+                : "Chambres & Suites Privées VIP (Étages 2–4)"}
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
               {lang === "ar"
-                ? "حدّث حالة أي غرفة أو جناح بنقرة واحدة أو عبر الأوامر الصوتية."
-                : "Mettez à jour le statut d'une chambre ou suite VIP en un clic ou par commande vocale."}
+                ? "حدّث حالة أي غرفة بنقرة واحدة أو عبر الأوامر الصوتية."
+                : "Mettez à jour un statut en un clic ou par commande vocale."}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {(
               [
-                { id: "all", fr: "Tous les étages", ar: "كل الطوابق" },
-                { id: 4, fr: "Étage 4 • Suites VIP", ar: "طابق 4 • VIP" },
+                { id: "all", fr: "Tous", ar: "الكل" },
+                { id: 4, fr: "Étage 4 • VIP", ar: "طابق 4 • VIP" },
                 { id: 3, fr: "Étage 3 • Hillrom", ar: "طابق 3 • استشفاء" },
-                { id: 2, fr: "Étage 2 • Maternité/PMA", ar: "طابق 2 • ولادة/PMA" },
+                { id: 2, fr: "Étage 2 • Maternité", ar: "طابق 2 • ولادة" },
               ] as const
             ).map((f) => (
               <button
                 key={String(f.id)}
                 type="button"
                 onClick={() => setFloorFilter(f.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer ${
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer ${
                   floorFilter === f.id
                     ? "bg-anthracite text-ivory border-anthracite"
                     : "bg-ivory text-anthracite border-taupe/25 hover:border-wood"
@@ -1166,28 +1178,28 @@ export function BedsAndOrModule({
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full min-w-0">
           {rooms.map((rm) => (
             <div
               key={rm.id}
-              className={`p-4 rounded-2xl border space-y-3 ${
+              className={`min-w-0 overflow-hidden p-4 rounded-2xl border space-y-3 ${
                 rm.tier === "vip_suite"
                   ? "bg-gradient-to-br from-ivory to-ivory-warm border-wood/30"
                   : "bg-ivory border-taupe/20"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-wood-dark">
                     {lang === "ar" ? `الطابق ${rm.floor}` : `Étage ${rm.floor}`}
                     {rm.tier === "vip_suite" ? " • VIP" : ""}
                   </span>
-                  <h4 className="heading-sans text-sm font-semibold text-anthracite">
+                  <h4 className="heading-sans text-sm font-semibold text-anthracite leading-snug">
                     {lang === "ar" ? rm.labelAr : rm.labelFr}
                   </h4>
                 </div>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold ${ROOM_STATUS_META[rm.status].cls}`}
+                  className={`shrink-0 px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold ${ROOM_STATUS_META[rm.status].cls}`}
                 >
                   {lang === "ar"
                     ? ROOM_STATUS_META[rm.status].ar
@@ -1196,16 +1208,21 @@ export function BedsAndOrModule({
               </div>
 
               {(rm.patientInitials || rm.attendingDoctor) && (
-                <p className="text-[11px] text-ink-muted">
+                <p className="text-[11px] text-ink-muted leading-snug">
                   {rm.patientInitials ? `${rm.patientInitials} • ` : ""}
                   {rm.attendingDoctor || ""}
                 </p>
               )}
 
               {perms.canManageBeds && (
-                <div className="flex flex-wrap gap-1 pt-1">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 pt-1">
                   {(
-                    ["available", "occupied", "preparing", "reserved"] as RoomStatus[]
+                    [
+                      "available",
+                      "occupied",
+                      "preparing",
+                      "reserved",
+                    ] as RoomStatus[]
                   ).map((st) => (
                     <button
                       key={st}
@@ -1219,7 +1236,7 @@ export function BedsAndOrModule({
                             : `Chambre ${rm.number} → ${ROOM_STATUS_META[st].fr}`
                         )
                       }
-                      className={`px-2 py-1 rounded-lg text-[10px] font-medium border cursor-pointer transition-colors ${
+                      className={`px-2 py-1.5 rounded-lg text-[10.5px] font-medium border cursor-pointer transition-colors ${
                         rm.status === st
                           ? "bg-anthracite text-ivory border-anthracite"
                           : "bg-white text-ink-muted border-taupe/20 hover:border-wood"
@@ -1238,19 +1255,19 @@ export function BedsAndOrModule({
       </div>
 
       {/* ALVO Operating Blocks & Delivery Rooms (Floor 1) */}
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-4">
         <h3 className="heading-sans text-sm font-semibold text-anthracite">
           {lang === "ar"
             ? "برنامج قاعات العمليات ALVO وقاعة الولادة (الطابق 1)"
-            : "Programme des Blocs Opératoires ALVO & Maternité (Étage 1)"}
+            : "Programme Blocs ALVO & Maternité (Étage 1)"}
         </h3>
-        <div className="grid sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
           {snapshot.orSchedule.map((c) => (
             <div
               key={c.id}
-              className="p-4 rounded-xl bg-ivory border border-taupe/20 space-y-1.5"
+              className="min-w-0 overflow-hidden p-4 rounded-xl bg-ivory border border-taupe/20 space-y-1.5"
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-mineral">
                   {lang === "ar" ? c.blockNameAr : c.blockNameFr}
                 </span>
@@ -1258,10 +1275,10 @@ export function BedsAndOrModule({
                   {c.time}
                 </span>
               </div>
-              <p className="text-sm font-semibold text-anthracite">
+              <p className="text-sm font-semibold text-anthracite leading-snug">
                 {lang === "ar" ? c.procedureAr : c.procedureFr}
               </p>
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-[11px] text-ink-muted leading-snug">
                 {c.surgeon} • {c.anesthetist}
               </p>
             </div>
@@ -1293,41 +1310,39 @@ export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="p-4 rounded-2xl bg-anthracite text-ivory border border-champagne/25 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-wood/25 border border-wood/40 text-champagne flex items-center justify-center shrink-0">
-            <Lock className="w-4 h-4" />
-          </span>
-          <div>
-            <p className="text-xs font-semibold text-champagne">
-              {lang === "ar"
-                ? "مساحة مركز المساعدة على الإنجاب السرية — الطابق الثاني"
-                : "Espace Confidentiel Centre PMA & Embryologie — Étage 2"}
-            </p>
-            <p className="text-[11px] text-ivory/70">
-              {lang === "ar"
-                ? "دخول معزول للمؤسسين وفريق علم الأجنة فقط (Olympus IX73 • RI Integra 3 • IVFTech)."
-                : "Accès strictement cloisonné aux Co-Fondateurs et à l'équipe d'embryologie (Olympus IX73 • IVFTech)."}
-            </p>
-          </div>
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0">
+      <div className="min-w-0 overflow-hidden p-4 rounded-2xl bg-anthracite text-ivory border border-champagne/25 flex items-start sm:items-center gap-3">
+        <span className="w-10 h-10 rounded-xl bg-wood/25 border border-wood/40 text-champagne flex items-center justify-center shrink-0">
+          <Lock className="w-4 h-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-champagne leading-snug">
+            {lang === "ar"
+              ? "مساحة مركز PMA السرية — الطابق الثاني"
+              : "Espace Confidentiel Centre PMA — Étage 2"}
+          </p>
+          <p className="text-[11px] text-ivory/72 leading-relaxed mt-0.5">
+            {lang === "ar"
+              ? "دخول معزول للمؤسسين وفريق علم الأجنة فقط (Olympus IX73 • IVFTech)."
+              : "Accès cloisonné aux Co-Fondateurs & embryologistes (Olympus IX73 • IVFTech)."}
+          </p>
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 w-full min-w-0">
         {stages.map((st, idx) => {
           const items = snapshot.pmaCases.filter((c) => c.stage === st.key);
           const nextStage = stages[idx + 1]?.key;
           return (
             <div
               key={st.key}
-              className="rounded-2xl bg-white border border-taupe/22 p-4 space-y-3"
+              className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 space-y-3"
             >
               <div className="flex items-center justify-between border-b border-taupe/15 pb-2.5">
                 <h4 className="text-xs font-semibold text-anthracite">
                   {lang === "ar" ? st.ar : st.fr}
                 </h4>
-                <span className="w-6 h-6 rounded-full bg-ivory-warm text-wood-dark text-[11px] font-semibold flex items-center justify-center">
+                <span className="w-6 h-6 rounded-full bg-ivory-warm text-wood-dark text-[11px] font-semibold flex items-center justify-center shrink-0">
                   {items.length}
                 </span>
               </div>
@@ -1336,7 +1351,7 @@ export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
                 {items.map((item) => (
                   <div
                     key={item.id}
-                    className="p-3.5 rounded-xl bg-ivory border border-taupe/20 space-y-2"
+                    className="p-3.5 rounded-xl bg-ivory border border-taupe/20 space-y-2 min-w-0"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -1354,10 +1369,10 @@ export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
                     <p className="text-xs font-semibold text-anthracite">
                       {item.coupleInitials}
                     </p>
-                    <p className="text-[11px] text-ink-muted">
+                    <p className="text-[11px] text-ink-muted leading-snug">
                       {lang === "ar" ? item.protocolAr : item.protocolFr}
                     </p>
-                    <p className="text-[10.5px] text-wood-dark font-medium">
+                    <p className="text-[10.5px] text-wood-dark font-medium leading-snug">
                       {lang === "ar"
                         ? item.nextMilestoneAr
                         : item.nextMilestoneFr}
@@ -1377,9 +1392,11 @@ export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
                               : `${item.code} avancé à l'étape suivante`
                           )
                         }
-                        className="w-full py-1.5 rounded-lg bg-white hover:bg-anthracite hover:text-ivory border border-taupe/25 text-[10.5px] font-medium transition-colors cursor-pointer"
+                        className="w-full py-2 rounded-lg bg-white hover:bg-anthracite hover:text-ivory border border-taupe/25 text-[11px] font-medium transition-colors cursor-pointer"
                       >
-                        {lang === "ar" ? "نقل للمرحلة التالية ←" : "Étape suivante →"}
+                        {lang === "ar"
+                          ? "نقل للمرحلة التالية ←"
+                          : "Étape suivante →"}
                       </button>
                     )}
                   </div>
@@ -1441,23 +1458,23 @@ export function DiagnosticModule({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full min-w-0">
       {/* Results Publisher */}
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <h3 className="heading-sans text-sm font-semibold text-anthracite flex items-center gap-2">
-              <FileCheck2 className="w-4 h-4 text-mineral" />
-              <span>
+              <FileCheck2 className="w-4 h-4 text-mineral shrink-0" />
+              <span className="leading-snug">
                 {lang === "ar"
-                  ? "ناشر نتائج المخبر والأشعة Siemens (الطابق -1)"
-                  : "Publication des Résultats Labo & Scanner Siemens (Niveau -1)"}
+                  ? "ناشر نتائج المخبر والأشعة Siemens (-1)"
+                  : "Publication Labo & Scanner Siemens (-1)"}
               </span>
             </h3>
-            <p className="text-xs text-ink-muted mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
               {lang === "ar"
-                ? "أي تقرير يتم نشره هنا يصبح قابلاً للفتح فوراً برمزه في فضاء المريض على الموقع العام."
-                : "Tout rapport publié ici est immédiatement déblocable par son code dans l'Espace Patient du site public."}
+                ? "أي تقرير منشور هنا يُفتح فوراً برمزه في فضاء المريض على الموقع."
+                : "Tout rapport publié est immédiatement déblocable dans l'Espace Patient."}
             </p>
           </div>
 
@@ -1465,7 +1482,7 @@ export function DiagnosticModule({
             <button
               type="button"
               onClick={() => setCreating((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-semibold cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-semibold cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>
@@ -1478,7 +1495,7 @@ export function DiagnosticModule({
         {creating && (
           <form
             onSubmit={handleCreateReport}
-            className="p-4 rounded-xl bg-ivory border border-mineral/25 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+            className="p-4 rounded-xl bg-ivory border border-mineral/25 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
           >
             <div className="space-y-1">
               <label className="text-[10.5px] font-semibold text-taupe-dark">
@@ -1559,12 +1576,12 @@ export function DiagnosticModule({
           {snapshot.diagnosticReports.map((rep) => (
             <div
               key={rep.id}
-              className="p-4 rounded-xl bg-ivory border border-taupe/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="min-w-0 overflow-hidden p-4 rounded-xl bg-ivory border border-taupe/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white border border-taupe/25 text-anthracite"
+                    className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-taupe/25 text-anthracite"
                     dir="ltr"
                   >
                     {rep.accessCode}
@@ -1596,8 +1613,8 @@ export function DiagnosticModule({
                   >
                     {rep.status === "published"
                       ? lang === "ar"
-                        ? "منشور بفضاء المريض"
-                        : "Publié (Espace Patient)"
+                        ? "منشور"
+                        : "Publié"
                       : rep.status === "validated"
                       ? lang === "ar"
                         ? "معتمد"
@@ -1607,11 +1624,11 @@ export function DiagnosticModule({
                       : "Brouillon"}
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-anthracite">
+                <p className="text-sm font-semibold text-anthracite leading-snug break-words">
                   {rep.patientName} —{" "}
                   {lang === "ar" ? rep.examTitleAr : rep.examTitleFr}
                 </p>
-                <p className="text-xs text-ink-muted">
+                <p className="text-xs text-ink-muted leading-relaxed break-words">
                   {lang === "ar" ? rep.summaryAr : rep.summaryFr}
                 </p>
               </div>
@@ -1628,7 +1645,7 @@ export function DiagnosticModule({
                         : `${rep.accessCode} publié sur Espace Patient`
                     )
                   }
-                  className="shrink-0 px-4 py-2 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-semibold cursor-pointer"
+                  className="w-full sm:w-auto shrink-0 px-4 py-2 rounded-full bg-mineral hover:bg-mineral-dark text-white text-xs font-semibold cursor-pointer"
                 >
                   {lang === "ar" ? "نشر لفضاء المريض" : "Publier en ligne"}
                 </button>
@@ -1638,36 +1655,36 @@ export function DiagnosticModule({
         </div>
       </div>
 
-      {/* Hospital Pharmacy Stock Monitor */}
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
-        <h3 className="heading-sans text-sm font-semibold text-anthracite flex items-center gap-2">
-          <Pill className="w-4 h-4 text-wood-dark" />
-          <span>
+      {/* Hospital Pharmacy Stock Monitor (Clean vertical mobile cards — zero overflow!) */}
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-4">
+        <h3 className="heading-sans text-sm font-semibold text-anthracite flex items-start sm:items-center gap-2">
+          <Pill className="w-4 h-4 text-wood-dark shrink-0 mt-0.5 sm:mt-0" />
+          <span className="leading-snug">
             {lang === "ar"
-              ? "الصيدلية الاستشفائية — مراقبة المخزون الحرج (د. الساحلي ياسمين)"
-              : "Pharmacie Hospitalière — Suivi des Stocks Critiques (Dr. Essaheli Yasmine)"}
+              ? "الصيدلية الاستشفائية — المخزون الحرج (د. الساحلي ياسمين)"
+              : "Pharmacie Hospitalière — Stocks Critiques (Dr. Essaheli Yasmine)"}
           </span>
         </h3>
 
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
           {snapshot.pharmacyStock.map((item) => (
             <div
               key={item.id}
-              className="p-4 rounded-xl bg-ivory border border-taupe/20 flex items-center justify-between gap-3"
+              className="min-w-0 overflow-hidden p-3.5 sm:p-4 rounded-xl bg-ivory border border-taupe/20 flex flex-col gap-3"
             >
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-anthracite truncate">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs sm:text-[13px] font-semibold text-anthracite leading-snug break-words">
                   {lang === "ar" ? item.nameAr : item.nameFr}
                 </p>
-                <p className="text-[11px] text-ink-muted">
+                <p className="text-[11px] text-ink-muted leading-snug">
                   {lang === "ar" ? item.categoryAr : item.categoryFr} • Exp{" "}
                   {item.expiry}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-taupe/15">
                 <span
-                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                     item.status === "critical"
                       ? "bg-emergency text-white"
                       : item.status === "low"
@@ -1677,14 +1694,15 @@ export function DiagnosticModule({
                 >
                   {item.quantity} {item.unit}
                 </span>
+
                 {canPublish && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() =>
                         onMutate("update_pharmacy", { id: item.id, delta: -1 })
                       }
-                      className="w-7 h-7 rounded-lg bg-white border border-taupe/25 text-xs font-bold cursor-pointer hover:border-wood"
+                      className="w-8 h-8 rounded-lg bg-white border border-taupe/25 text-xs font-bold cursor-pointer hover:border-wood"
                     >
                       −
                     </button>
@@ -1693,7 +1711,7 @@ export function DiagnosticModule({
                       onClick={() =>
                         onMutate("update_pharmacy", { id: item.id, delta: 5 })
                       }
-                      className="w-7 h-7 rounded-lg bg-white border border-taupe/25 text-xs font-bold cursor-pointer hover:border-mineral"
+                      className="px-2.5 h-8 rounded-lg bg-white border border-taupe/25 text-xs font-bold cursor-pointer hover:border-mineral"
                     >
                       +5
                     </button>
@@ -1720,29 +1738,29 @@ export function CmsModule({ snapshot, onMutate }: ModuleCommonProps) {
   const [annAr, setAnnAr] = useState(snapshot.cmsSettings.announcementAr);
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
+    <div className="space-y-5 w-full min-w-0">
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <h3 className="heading-sans text-sm font-semibold text-anthracite flex items-center gap-2">
-              <Globe className="w-4 h-4 text-mineral" />
-              <span>
+              <Globe className="w-4 h-4 text-mineral shrink-0" />
+              <span className="leading-snug">
                 {lang === "ar"
-                  ? "إدارة شريط الإعلانات والمحتوى العام للموقع"
-                  : "Gestion des Annonces & Paramètres du Site Public"}
+                  ? "إدارة شريط الإعلانات والمحتوى العام"
+                  : "Annonces & Paramètres du Site Public"}
               </span>
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
               {lang === "ar"
-                ? "تحكّم بالرسائل التوجيهية وملاحظات جدول الاستشارات دون الحاجة لتعديل الكود."
-                : "Pilotez les annonces urgentes et les mentions cliniques affichées aux patients."}
+                ? "تحكّم بالرسائل التوجيهية دون تعديل الكود."
+                : "Pilotez les annonces urgentes affichées aux patients."}
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => setEnabled((v) => !v)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
+            className={`self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer shrink-0 ${
               enabled
                 ? "bg-mineral text-white border-mineral"
                 : "bg-ivory text-taupe-dark border-taupe/25"
@@ -1758,7 +1776,7 @@ export function CmsModule({ snapshot, onMutate }: ModuleCommonProps) {
           </button>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label className="text-[11px] font-semibold text-taupe-dark">
               Annonce (Français)
@@ -1799,30 +1817,30 @@ export function CmsModule({ snapshot, onMutate }: ModuleCommonProps) {
                 : "Paramètres publics enregistrés"
             )
           }
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-anthracite hover:bg-mineral text-ivory text-xs font-semibold cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-anthracite hover:bg-mineral text-ivory text-xs font-semibold cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
           <span>{lang === "ar" ? "حفظ التغييرات" : "Enregistrer"}</span>
         </button>
       </div>
 
-      {/* Reputation Monitor */}
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
           <p className="text-xs font-semibold text-wood-dark flex items-center gap-1.5">
-            <Star className="w-4 h-4 fill-wood text-wood" />
+            <Star className="w-4 h-4 fill-wood text-wood shrink-0" />
             <span>Google Maps • LBF Private Hospital Tipaza</span>
           </p>
           <p className="text-sm font-semibold text-anthracite">
             {lang === "ar"
               ? "8 تقييمات حقيقية موثّقة منشورة على الموقع"
-              : "8 avis patients authentiques vérifiés publiés sur le site"}
+              : "8 avis patients authentiques vérifiés"}
           </p>
-          <p className="text-xs text-ink-muted">
-            Soumia Mezouani, Chakib Brahmi, Nadjet Bch, Dounia Lydia, Yasmine Yasmine, Farouk Bouch, El Laho Rabi, Redha Tachi.
+          <p className="text-xs text-ink-muted leading-relaxed">
+            Soumia Mezouani, Chakib Brahmi, Nadjet Bch, Dounia Lydia, Yasmine
+            Yasmine, Farouk Bouch, El Laho Rabi, Redha Tachi.
           </p>
         </div>
-        <span className="px-4 py-2 rounded-full bg-mineral-tint text-mineral text-xs font-semibold shrink-0">
+        <span className="self-start sm:self-center px-4 py-2 rounded-full bg-mineral-tint text-mineral text-xs font-semibold shrink-0">
           5.0 / 5 ★
         </span>
       </div>
@@ -1843,32 +1861,31 @@ export function SecurityModule({
   const canManageUsers = ROLE_DEFINITIONS[staff.role].canManageUsers;
 
   return (
-    <div className="space-y-6">
-      {/* Infrastructure & Database Status Banner */}
-      <div className="p-4 rounded-2xl bg-white border border-taupe/22 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="space-y-5 w-full min-w-0">
+      <div className="min-w-0 overflow-hidden p-4 rounded-2xl bg-white border border-taupe/22 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <span className="w-10 h-10 rounded-xl bg-mineral-tint text-mineral flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </span>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-anthracite">
               {lang === "ar"
                 ? "أمان الجلسات وتخزين البيانات"
-                : "Sécurité des Sessions & Persistance Cloud"}
+                : "Sécurité des Sessions & Cloud"}
             </p>
-            <p className="text-[11px] text-ink-muted">
+            <p className="text-[11px] text-ink-muted leading-relaxed">
               {tursoConnected
                 ? lang === "ar"
-                  ? "متصل مباشرة بقاعدة بيانات Turso Cloud مع توقيع HttpOnly HMAC-SHA256."
-                  : "Connecté en temps réel à Turso Cloud SQL + cookies signés HttpOnly HMAC-SHA256."
+                  ? "متصل مباشرة بـ Turso Cloud مع توقيع HttpOnly HMAC-SHA256."
+                  : "Connecté à Turso Cloud SQL + cookies signés HttpOnly."
                 : lang === "ar"
-                ? "توقيع HttpOnly HMAC-SHA256 نشط — جاهز للربط الفوري بـ Turso Cloud بمجرد تعيين TURSO_DATABASE_URL و TURSO_AUTH_TOKEN."
-                : "Sessions HttpOnly HMAC-SHA256 actives — prêt pour persistance Turso Cloud dès l'ajout de TURSO_DATABASE_URL & TURSO_AUTH_TOKEN."}
+                ? "توقيع HttpOnly HMAC-SHA256 نشط — جاهز للربط الفوري بـ Turso Cloud."
+                : "Sessions HttpOnly HMAC-SHA256 actives — prêt pour Turso Cloud."}
             </p>
           </div>
         </div>
         <span
-          className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+          className={`self-start sm:self-center px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
             tursoConnected
               ? "bg-mineral text-white"
               : "bg-wood/15 text-wood-dark"
@@ -1882,8 +1899,8 @@ export function SecurityModule({
         </span>
       </div>
 
-      {/* Staff Accounts Table */}
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-4">
+      {/* Staff Accounts */}
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-3">
         <h3 className="heading-sans text-sm font-semibold text-anthracite">
           {lang === "ar"
             ? "حسابات الطاقم وصلاحيات الأدوار (RBAC)"
@@ -1896,16 +1913,19 @@ export function SecurityModule({
             return (
               <div
                 key={acc.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0"
               >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-anthracite">
-                    {lang === "ar" ? acc.nameAr : acc.nameFr}{" "}
-                    <span className="font-normal text-taupe-dark" dir="ltr">
-                      ({acc.email})
-                    </span>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-semibold text-anthracite break-words">
+                    {lang === "ar" ? acc.nameAr : acc.nameFr}
                   </p>
-                  <p className="text-[11px] text-ink-muted">
+                  <p
+                    className="text-[11px] text-mineral break-all sm:break-normal"
+                    dir="ltr"
+                  >
+                    {acc.email}
+                  </p>
+                  <p className="text-[11px] text-ink-muted leading-snug">
                     {lang === "ar" ? def.labelAr : def.labelFr} •{" "}
                     {lang === "ar" ? acc.floorAr : acc.floorFr}
                   </p>
@@ -1958,8 +1978,8 @@ export function SecurityModule({
         </div>
       </div>
 
-      {/* Immutable Audit Trail */}
-      <div className="rounded-2xl bg-white border border-taupe/22 p-5 space-y-3.5">
+      {/* Audit Log */}
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-3.5">
         <h3 className="heading-sans text-sm font-semibold text-anthracite">
           {lang === "ar"
             ? "سجل التدقيق الأمني (Audit Trail)"
@@ -1969,13 +1989,13 @@ export function SecurityModule({
           {snapshot.auditLogs.map((log) => (
             <div
               key={log.id}
-              className="p-3 rounded-xl bg-ivory border border-taupe/18 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+              className="p-3 rounded-xl bg-ivory border border-taupe/18 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs min-w-0"
             >
               <div className="min-w-0">
-                <p className="font-medium text-anthracite">
+                <p className="font-medium text-anthracite break-words">
                   {lang === "ar" ? log.actionAr : log.actionFr}
                 </p>
-                <p className="text-[11px] text-ink-muted">
+                <p className="text-[11px] text-ink-muted break-words">
                   {log.actorName} •{" "}
                   <span className="font-mono text-mineral" dir="ltr">
                     {log.target}
