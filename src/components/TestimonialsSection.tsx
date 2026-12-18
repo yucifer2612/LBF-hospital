@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Quote, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, Quote, ExternalLink, Star, BadgeCheck } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { HOSPITAL_INFO, TESTIMONIALS } from "@/data/hospitalData";
 import { Reveal } from "./MotionPrimitives";
@@ -43,9 +43,17 @@ export function TestimonialsSection() {
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <Reveal className="text-center space-y-3 mb-12">
-          <p className="text-xs font-medium tracking-[0.18em] uppercase text-taupe-dark">
-            {lang === "ar" ? "ثقة مرضانا" : "Parole de Patients"}
-          </p>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-taupe/22 text-xs font-medium text-anthracite">
+            <span className="inline-flex items-center gap-0.5 text-wood" aria-label="5/5">
+              {[0, 1, 2, 3, 4].map((s) => (
+                <Star key={s} className="w-3.5 h-3.5 fill-current" strokeWidth={1.5} />
+              ))}
+            </span>
+            <span className="text-taupe/40">•</span>
+            <span className="text-mineral font-semibold">
+              {lang === "ar" ? "آراء حقيقية موثّقة من Google Maps" : "Avis authentiques vérifiés sur Google"}
+            </span>
+          </div>
           <h2 className="editorial-serif text-3xl sm:text-4xl lg:text-[46px] italic font-normal text-anthracite leading-tight">
             « {t(HOSPITAL_INFO.testimonialSlogan)} »
           </h2>
@@ -60,13 +68,18 @@ export function TestimonialsSection() {
           onBlur={() => setPaused(false)}
           className="lbf-card rounded-3xl p-8 sm:p-12 lg:p-14 relative shadow-[0_14px_40px_rgba(27,31,38,0.04)]"
         >
-          <div className="flex justify-center mb-6">
+          <div className="flex flex-col items-center gap-3 mb-6">
             <span className="w-11 h-11 rounded-full bg-ivory border border-taupe/20 flex items-center justify-center text-wood-dark">
               <Quote className="w-5 h-5" strokeWidth={1.5} />
             </span>
+            <div className="inline-flex items-center gap-1 text-wood" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((s) => (
+                <Star key={s} className="w-3.5 h-3.5 fill-current" strokeWidth={1.5} />
+              ))}
+            </div>
           </div>
 
-          <div className="min-h-[175px] sm:min-h-[150px] flex items-center justify-center">
+          <div className="min-h-[210px] sm:min-h-[175px] flex items-center justify-center">
             <AnimatePresence mode="wait">
               <motion.blockquote
                 key={current.id}
@@ -76,16 +89,20 @@ export function TestimonialsSection() {
                 transition={{ duration: 0.25 }}
                 className="text-center space-y-6 max-w-3xl mx-auto"
               >
-                <p className="editorial-serif text-xl sm:text-2xl lg:text-[28px] leading-[1.48] text-anthracite">
+                <p className="editorial-serif text-lg sm:text-2xl lg:text-[26px] leading-[1.52] text-anthracite">
                   “{t(current.quote)}”
                 </p>
 
-                <footer className="space-y-1">
+                <footer className="space-y-1.5">
                   <p className="heading-sans text-sm font-semibold text-anthracite">
                     {t(current.author)}
                   </p>
                   <p className="text-xs text-taupe-dark">
-                    {t(current.department)} • {t(current.city)}
+                    {t(current.department)}
+                  </p>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-mineral bg-mineral-soft/80 border border-mineral/18 px-3 py-0.5 rounded-full">
+                    <BadgeCheck className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>{t(current.sourceMeta)}</span>
                   </p>
                 </footer>
               </motion.blockquote>

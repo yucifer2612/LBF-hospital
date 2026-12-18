@@ -33,6 +33,109 @@ interface ChatMessage {
   suggestedDoctorId?: string;
 }
 
+/**
+ * Clean, zero-dependency inline formatter for LBF Care messages:
+ * renders **bold** segments, clean bullet rows, and clickable phone numbers
+ * so raw markdown asterisks never appear in the chat UI.
+ */
+function renderInlineTokens(text: string, isUser: boolean): React.ReactNode[] {
+  const cleaned = text.replace(/`([^`]+)`/g, "$1");
+  const segments = cleaned.split(/(\*\*[^*]+\*\*|0550\s?87\s?42\s?42|020\s?87\s?42\s?42)/g);
+  return segments.map((seg, idx) => {
+    if (seg.startsWith("**") && seg.endsWith("**") && seg.length > 4) {
+      return (
+        <strong
+          key={idx}
+          className={`font-semibold ${isUser ? "text-ivory" : "text-anthracite"}`}
+        >
+          {seg.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (/^0550\s?87\s?42\s?42$/.test(seg)) {
+      return (
+        <a
+          key={idx}
+          href={HOSPITAL_INFO.phoneMobileHref}
+          dir="ltr"
+          className={`inline-block font-semibold underline decoration-wood/60 underline-offset-2 ${
+            isUser ? "text-champagne" : "text-mineral hover:text-wood-dark"
+          }`}
+        >
+          {HOSPITAL_INFO.phoneMobileDisplay}
+        </a>
+      );
+    }
+    if (/^020\s?87\s?42\s?42$/.test(seg)) {
+      return (
+        <a
+          key={idx}
+          href={HOSPITAL_INFO.phoneLandlineHref}
+          dir="ltr"
+          className={`inline-block font-semibold underline decoration-wood/60 underline-offset-2 ${
+            isUser ? "text-champagne" : "text-mineral hover:text-wood-dark"
+          }`}
+        >
+          {HOSPITAL_INFO.phoneLandlineDisplay}
+        </a>
+      );
+    }
+    return <React.Fragment key={idx}>{seg}</React.Fragment>;
+  });
+}
+
+function FormattedChatContent({
+  content,
+  isUser,
+}: {
+  content: string;
+  isUser: boolean;
+}) {
+  const lines = content.split("\n");
+  return (
+    <div className="space-y-1.5">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={idx} className="h-1" />;
+
+        // Strip markdown headings cleanly (e.g. ### Title)
+        const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+        if (headingMatch) {
+          return (
+            <p key={idx} className="font-semibold text-anthracite pt-0.5">
+              {renderInlineTokens(headingMatch[1], isUser)}
+            </p>
+          );
+        }
+
+        // Render markdown bullets (- item or • item or * item) with subtle mineral dot
+        const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 ps-0.5">
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full mt-[7px] shrink-0 ${
+                  isUser ? "bg-champagne" : "bg-mineral"
+                }`}
+              />
+              <span className="flex-1">
+                {renderInlineTokens(bulletMatch[1], isUser)}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <p key={idx} className="leading-relaxed">
+            {renderInlineTokens(line, isUser)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 interface AiConciergeWidgetProps {
   open: boolean;
   initialTab?: "chat" | "voice";
@@ -511,13 +614,16 @@ export function AiConciergeWidget({
                       }`}
                     >
                       <div
-                        className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line ${
+                        className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
                           msg.role === "user"
                             ? "bg-anthracite text-ivory rounded-be-sm"
                             : "bg-white text-anthracite border border-taupe/20 rounded-bs-sm shadow-[0_2px_10px_rgba(27,31,38,0.03)]"
                         }`}
                       >
-                        {msg.content}
+                        <FormattedChatContent
+                          content={msg.content}
+                          isUser={msg.role === "user"}
+                        />
                       </div>
 
                       {msg.role === "assistant" && msg.suggestedSpecialtyId && (

@@ -2290,49 +2290,110 @@ export interface TestimonialItem {
   quote: BilingualText;
   author: BilingualText;
   department: BilingualText;
-  city: BilingualText;
+  sourceMeta: BilingualText;
+  rating: 5;
 }
 
 export const TESTIMONIALS: TestimonialItem[] = [
   {
-    id: "test-1",
+    id: "rev-soumia-mezouani",
+    rating: 5,
     quote: {
-      fr: "Un niveau d'hygiène, de calme et d'humanité rare. De notre suivi de grossesse jusqu'à la naissance de notre fille, toute l'équipe de la maternité et de néonatologie nous a entourés avec une douceur remarquable.",
-      ar: "مستوى نادر من النظافة والهدوء والإنسانية. من متابعة الحمل إلى غاية ولادة ابنتنا، أحاطنا فريق الولادة وحديثي الولادة بعناية فائقة ودفء لا يُنسى.",
+      fr: "Je tiens à exprimer ma profonde gratitude envers l'ensemble du personnel de LBF Private Hospital pour les soins et l'attention prodigués durant mon hospitalisation. Votre professionnalisme, votre bienveillance et votre dévouement ont fait toute la différence dans cette épreuve. Que ce soit le personnel médical, infirmier ou administratif, chacun a su apporter réconfort et soutien avec une grande humanité.",
+      ar: "أود أن أعبّر عن عميق امتناني لجميع طاقم المؤسسة الاستشفائية الخاصة LBF على الرعاية والاهتمام اللذين قدّمتموهما لي طوال فترة إقامتي. مهنيتكم، لطفكم وتفانيكم صنعت كل الفرق؛ سواء الطاقم الطبي أو التمريضي أو الإداري، قدّم الجميع الدعم والطمأنينة بإنسانية عالية.",
     },
-    author: { fr: "Yasmine & Karim M.", ar: "ياسمين وكريم م." },
-    department: { fr: "Maternité & Néonatologie", ar: "قسم الولادة وحديثي الولادة" },
-    city: { fr: "Tipaza", ar: "تيبازة" },
+    author: { fr: "Soumia Mezouani", ar: "سمية مزواني (Soumia Mezouani)" },
+    department: { fr: "Hospitalisation & Soins", ar: "الاستشفاء والرعاية الطبية" },
+    sourceMeta: { fr: "Avis Google vérifié", ar: "تقييم موثّق على Google" },
   },
   {
-    id: "test-2",
+    id: "rev-chakib-brahmi",
+    rating: 5,
     quote: {
-      fr: "Après des années d'attente, nous avons trouvé au Centre PMA de LBF une écoute discrète, une rigueur scientifique exemplaire et des explications claires à chaque étape. Merci du fond du cœur.",
-      ar: "بعد سنوات من الانتظار، وجدنا في مركز المساعدة على الإنجاب بعيادة LBF إصغاءً هادئاً وسرية تامة وصرامة علمية في كل مرحلة. شكراً من أعماق القلب.",
+      fr: "Allah ybarek, c'est une très très bonne clinique, tout est parfait : des chambres beaucoup mieux que celles des hôtels, un personnel très accueillant, des médecins et des gestionnaires très compétents. Je remercie infiniment et spécialement Dr. Chellali, et bon courage à tous.",
+      ar: "الله يبارك، عيادة ممتازة جداً وكل شيء فيها مثالي: غرف أفضل بكثير من الفنادق، طاقم مرحّب جداً، أطباء ومسيّرون ذوو كفاءة عالية. أشكر جزيل الشكر وخاصة الدكتور شلالي، وبالتوفيق للجميع.",
     },
-    author: { fr: "Famille B.", ar: "عائلة ب." },
-    department: { fr: "Centre PMA", ar: "مركز المساعدة على الإنجاب" },
-    city: { fr: "Koléa", ar: "القليعة" },
+    author: { fr: "Chakib Brahmi", ar: "شكيب براهمي (Chakib Brahmi)" },
+    department: {
+      fr: "Hospitalisation VIP & Dr. Chellali",
+      ar: "الإقامة الاستشفائية • د. شلالي",
+    },
+    sourceMeta: { fr: "Avis Google vérifié", ar: "تقييم موثّق على Google" },
   },
   {
-    id: "test-3",
+    id: "rev-nadjet-bch",
+    rating: 5,
     quote: {
-      fr: "Prise en charge immédiate aux urgences en pleine nuit pour mon père : scanner réalisé sur place en moins de trente minutes, bilan biologique rapide et hospitalisation dans une chambre impeccable.",
-      ar: "تكفل فوري في قسم الاستعجالات منتصف الليل لوالدي؛ تم إجراء السكانير في أقل من نصف ساعة مع التحاليل المخبرية والاستشفاء في غرفة نظيفة ومريحة للغاية.",
+      fr: "Dr. Chebila, Dr. Hamidaoui en gynécologie et Dr. Bouasria en chirurgie : j'ai passé une très belle expérience avec eux. Merci beaucoup à toute l'équipe de la clinique LBF.",
+      ar: "مع الدكتورة شبيلة والدكتورة حميداوي في طب النساء والدكتور بوعسرية في الجراحة، مررت بتجربة جميلة جداً. شكراً جزيلاً لجميع طاقم عيادة LBF.",
     },
-    author: { fr: "Nabil H.", ar: "نبيل ح." },
-    department: { fr: "Urgences 24/7 & Imagerie", ar: "الاستعجالات 24/24 والأشعة" },
-    city: { fr: "Cherchell", ar: "شرشال" },
+    author: { fr: "Nadjet Bch", ar: "نجاة ب. (Nadjet Bch)" },
+    department: {
+      fr: "Dr. Chebila • Dr. Hamidaoui • Dr. Bouasria",
+      ar: "د. شبيلة • د. حميداوي • د. بوعسرية",
+    },
+    sourceMeta: { fr: "Avis Google vérifié • 3 avis", ar: "تقييم موثّق على Google" },
   },
   {
-    id: "test-4",
+    id: "rev-dounia-lydia",
+    rating: 5,
     quote: {
-      fr: "J'ai apprécié la ponctualité de la consultation d'hématologie du jeudi matin et la facilité de faire mes analyses dans le laboratoire au sous-sol sans quitter la clinique.",
-      ar: "أعجبني كثيراً الالتزام بالمواعيد في استشارة أمراض الدم صباح الخميس وسهولة إجراء جميع التحاليل في المخبر بالطابق السفلي دون مغادرة العيادة.",
+      fr: "Très bonne expérience ! Le personnel est professionnel, attentionné et toujours à l'écoute. Les locaux sont modernes, propres et confortables, on s'y sent vraiment bien pris en charge. Merci à toute l'équipe pour leur sérieux et leur bienveillance !",
+      ar: "تجربة رائعة جداً! الطاقم محترف، مهتم ودائماً في الإصغاء. المرافق حديثة، نظيفة ومريحة، وتشعر فعلاً بأنك محاط برعاية ممتازة. شكراً لجميع الفريق على جدّيتهم ولطفهم!",
     },
-    author: { fr: "Samira K.", ar: "سميرة ك." },
-    department: { fr: "Hématologie & Laboratoire", ar: "أمراض الدم والمخبر" },
-    city: { fr: "Bou Ismaïl", ar: "بواسماعيل" },
+    author: { fr: "Dounia Lydia", ar: "دنيا ليديا (Dounia Lydia)" },
+    department: { fr: "Accueil & Prise en charge", ar: "الاستقبال والرعاية الطبية" },
+    sourceMeta: {
+      fr: "Local Guide Google • 34 avis",
+      ar: "مرشد محلي Google • 34 تقييماً",
+    },
+  },
+  {
+    id: "rev-yasmine",
+    rating: 5,
+    quote: {
+      fr: "Un hôpital formidable et des médecins remarquables, merci infiniment et tout particulièrement à l'équipe d'accueil.",
+      ar: "أروع مستشفى وأروع أطباء، بوركتم وخصوصاً العاملة في الاستقبال.",
+    },
+    author: { fr: "Yasmine Yasmine", ar: "ياسمين (Yasmine Yasmine)" },
+    department: { fr: "Corps Médical & Accueil", ar: "الأطباء وقسم الاستقبال" },
+    sourceMeta: { fr: "Avis Google vérifié", ar: "تقييم موثّق على Google" },
+  },
+  {
+    id: "rev-farouk-bouch",
+    rating: 5,
+    quote: {
+      fr: "Une clinique multiservices, une propreté impeccable, un très bon service, et aussi le plus important : toujours le sourire.",
+      ar: "عيادة متعددة التخصصات، نظافة فائقة، خدمة ممتازة، والأهم من ذلك كله الابتسامة الدائمة في وجه المرضى.",
+    },
+    author: { fr: "Farouk Bouch", ar: "فاروق ب. (Farouk Bouch)" },
+    department: { fr: "Clinique Multiservices", ar: "خدمات متعددة التخصصات" },
+    sourceMeta: {
+      fr: "Local Guide Google • 13 avis",
+      ar: "مرشد محلي Google • 13 تقييماً",
+    },
+  },
+  {
+    id: "rev-el-laho-rabi",
+    rating: 5,
+    quote: {
+      fr: "L'hôpital LBF, que Dieu les bénisse, tout le personnel médical est excellent. Par expérience, ils prennent soin de tout, du jour de votre entrée jusqu'à votre sortie.",
+      ar: "مستشفى LBF بارك الله فيهم، كامل الطاقم الطبي ممتاز. عن تجربة، يتكفّلون بكل شيء من يوم دخولك إلى غاية خروجك.",
+    },
+    author: { fr: "El Laho Rabi", ar: "El Laho Rabi" },
+    department: { fr: "Parcours Complet Patient", ar: "مرافقة شاملة للمريض" },
+    sourceMeta: { fr: "Avis Google vérifié", ar: "تقييم موثّق على Google" },
+  },
+  {
+    id: "rev-redha-tachi",
+    rating: 5,
+    quote: {
+      fr: "Personnels compétents et sérieux ! Matériels de qualité. Bravo.",
+      ar: "طاقم كفء وجدّي جداً، وتجهيزات طبية عالية الجودة. كل التقدير.",
+    },
+    author: { fr: "Redha Tachi", ar: "رضا تاشي (Redha Tachi)" },
+    department: { fr: "Plateau Technique & Équipe", ar: "التجهيزات والطاقم الطبي" },
+    sourceMeta: { fr: "Avis Google vérifié • 3 avis", ar: "تقييم موثّق على Google" },
   },
 ];
 
