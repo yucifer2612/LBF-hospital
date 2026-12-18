@@ -10,6 +10,7 @@ export type AdminRole =
 
 export type AdminModuleId =
   | "overview"
+  | "analytics"
   | "appointments"
   | "schedule"
   | "beds"
@@ -46,6 +47,9 @@ export interface RoleDefinition {
   defaultModule: AdminModuleId;
   modules: AdminModuleId[];
   canViewPmaConfidential: boolean;
+  canViewFinancials: boolean;
+  canCreateDevis: boolean;
+  canUseClinicalScribe: boolean;
   canEditSchedule: boolean;
   canManageAppointments: boolean;
   canManageBeds: boolean;
@@ -64,21 +68,25 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     shortFr: "Super Admin",
     shortAr: "مدير أعلى",
     descriptionFr:
-      "Contrôle intégral : utilisateurs, sécurité, audit, CMS du site, tous les pôles et supervision IA.",
+      "Contrôle intégral : utilisateurs, sécurité, audit, analytics, devis, CMS et tous les pôles cliniques.",
     descriptionAr:
-      "تحكّم كامل في الحسابات، الصلاحيات، سجل التدقيق الأمني، محتوى الموقع، جميع الأقطاب وإدارة الذكاء الاصطناعي.",
+      "تحكّم كامل في الحسابات، الصلاحيات، التحليلات والفوترة، سجل التدقيق الأمني وجميع الأقطاب الطبية.",
     defaultModule: "overview",
     modules: [
       "overview",
+      "analytics",
       "appointments",
-      "schedule",
       "beds",
       "pma",
       "diagnostic",
+      "schedule",
       "cms",
       "security",
     ],
     canViewPmaConfidential: true,
+    canViewFinancials: true,
+    canCreateDevis: true,
+    canUseClinicalScribe: true,
     canEditSchedule: true,
     canManageAppointments: true,
     canManageBeds: true,
@@ -87,15 +95,15 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     canManageUsers: true,
     aiCapabilitiesFr: [
       "Briefing exécutif complet des 7 étages",
-      "Confirmation & création de rendez-vous en direct",
-      "Gestion chambres VIP, planning et publication résultats",
-      "Inspection du journal d'audit sécurité",
+      "Confirmation RDV, Devis PDF & Suites VIP",
+      "Ambient AI Scribe SOAP & publication résultats",
+      "Supervision alertes inter-étages & journal d'audit",
     ],
     aiCapabilitiesAr: [
       "ملخص تنفيذي شامل للطوابق الـ 7",
-      "تأكيد وإنشاء المواعيد مباشرة",
-      "إدارة الأجنحة VIP والجدول ونشر النتائج",
-      "فحص سجل التدقيق الأمني والصلاحيات",
+      "تأكيد المواعيد وعروض الأسعار والأجنحة VIP",
+      "الإملاء الطبي الذكي SOAP ونشر النتائج",
+      "إشراف كامل على تنبيهات الطوابق وسجل الأمان",
     ],
   },
   cofounder: {
@@ -105,21 +113,25 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     shortFr: "Direction",
     shortAr: "الإدارة العليا",
     descriptionFr:
-      "Pilotage stratégique des 7 étages, occupation VIP, blocs ALVO, pipeline PMA confidentiel et réputation.",
+      "Pilotage stratégique des 7 étages, analytics & revenus DZD, occupation VIP, blocs ALVO et Centre PMA.",
     descriptionAr:
-      "قيادة استراتيجية للطوابق الـ 7، إشغال الأجنحة VIP، قاعات العمليات ALVO، مسار PMA السري ورضا المرضى.",
+      "قيادة استراتيجية للطوابق الـ 7، التحليلات والفوترة، إشغال VIP، عمليات ALVO ومركز PMA السري.",
     defaultModule: "overview",
     modules: [
       "overview",
+      "analytics",
       "appointments",
-      "schedule",
       "beds",
       "pma",
       "diagnostic",
+      "schedule",
       "cms",
       "security",
     ],
     canViewPmaConfidential: true,
+    canViewFinancials: true,
+    canCreateDevis: true,
+    canUseClinicalScribe: true,
     canEditSchedule: true,
     canManageAppointments: true,
     canManageBeds: true,
@@ -128,15 +140,15 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     canManageUsers: false,
     aiCapabilitiesFr: [
       "Briefing matinal exécutif (voix & chat)",
-      "Analyse occupation Suites VIP & Blocs ALVO",
-      "Suivi confidentiel Centre PMA & satisfaction patients",
-      "Arbitrage rapide sur les créneaux & urgences",
+      "Analytics par pôle, revenus DZD & Devis PDF",
+      "Suivi confidentiel Centre PMA & Cryo-Bank",
+      "Arbitrage rapide Suites VIP, Blocs & alertes",
     ],
     aiCapabilitiesAr: [
       "ملخص الصباح التنفيذي بالصوت والكتابة",
-      "تحليل إشغال الأجنحة VIP وقاعات العمليات ALVO",
-      "متابعة سرية لمركز PMA وتقييمات المرضى",
-      "إشراف فوري على المواعيد والحالات المستعجلة",
+      "تحليلات الأقطاب والفوترة بالدينار وعروض الأسعار",
+      "متابعة سرية لمركز PMA وبنك التجميد",
+      "إشراف فوري على الأجنحة VIP وقاعات العمليات",
     ],
   },
   doctor: {
@@ -146,12 +158,15 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     shortFr: "Médecin",
     shortAr: "طبيب",
     descriptionFr:
-      "File personnelle de consultations, dossiers patients, bilans labo/scanner et dictée de notes cliniques.",
+      "File personnelle de consultations, Dossiers Patients 360°, Ambient AI Scribe SOAP et bilans diagnostic.",
     descriptionAr:
-      "قائمة الاستشارات الشخصية، ملفات المرضى، نتائج المخبر والسكانير وإملاء الملاحظات الطبية بالصوت.",
+      "قائمة الاستشارات الشخصية، ملفات المرضى 360°، الإملاء الطبي الذكي SOAP ونتائج السكانير والمخبر.",
     defaultModule: "appointments",
     modules: ["appointments", "schedule", "beds", "diagnostic"],
     canViewPmaConfidential: false,
+    canViewFinancials: false,
+    canCreateDevis: false,
+    canUseClinicalScribe: true,
     canEditSchedule: true,
     canManageAppointments: true,
     canManageBeds: false,
@@ -159,16 +174,16 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     canEditCms: false,
     canManageUsers: false,
     aiCapabilitiesFr: [
-      "Préparation de vos consultations du jour",
-      "Dictée vocale structurée de notes de suivi",
-      "Vérification des résultats Scanner & Labo de vos patients",
-      "Ajustement rapide de vos créneaux de consultation",
+      "Préparation de vos consultations & Dossiers 360°",
+      "Ambient AI Scribe : dictée vocale → fiche SOAP PDF",
+      "Vérification accord pré-anesthésie & bilans labo",
+      "Gestion rapide de votre planning",
     ],
     aiCapabilitiesAr: [
-      "تحضير قائمة مرضاك ومواعيد اليوم",
-      "إملاء صوتي منظّم لملاحظات الفحص والمتابعة",
-      "مراجعة نتائج السكانير والمخبر الخاصة بمرضاك",
-      "تعديل سريع لمواعيد استشاراتك وإجازاتك",
+      "تحضير قائمة مرضاك وملفاتهم 360°",
+      "الإملاء الطبي الذكي: صوتك ← بطاقة SOAP PDF",
+      "مراجعة موافقة التخدير ونتائج المخبر والسكانير",
+      "تعديل سريع لمواعيد استشاراتك",
     ],
   },
   pma_lab: {
@@ -178,12 +193,15 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     shortFr: "Centre PMA",
     shortAr: "مركز PMA",
     descriptionFr:
-      "Espace isolé haute confidentialité (Étage 2) : parcours couples 4 étapes, FIV/ICSI, vitrification et cryo.",
+      "Espace isolé haute confidentialité (Étage 2) : cycles FIV/ICSI, Double-Witness et Cryo-Bank.",
     descriptionAr:
-      "مساحة معزولة عالية السرية (الطابق 2): تتبّع مسار الأزواج عبر 4 مراحل، FIV/ICSI والتزجيج وحفظ الأجنة.",
+      "مساحة معزولة عالية السرية (الطابق 2): دورات FIV/ICSI، التحقق المزدوج وبنك التجميد.",
     defaultModule: "pma",
     modules: ["pma", "appointments", "diagnostic"],
     canViewPmaConfidential: true,
+    canViewFinancials: false,
+    canCreateDevis: false,
+    canUseClinicalScribe: true,
     canEditSchedule: false,
     canManageAppointments: true,
     canManageBeds: false,
@@ -191,13 +209,13 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     canEditCms: false,
     canManageUsers: false,
     aiCapabilitiesFr: [
-      "Suivi confidentiel des dossiers PMA-26-XXX",
-      "Rappels de ponctions, transferts & cryo-conservation",
+      "Suivi confidentiel cycles hormonaux PMA-26-XXX",
+      "Vérification Double-Witness & inventaire Cryo-Bank",
       "Synthèse rapide des bilans hormonaux & embryologie",
     ],
     aiCapabilitiesAr: [
-      "متابعة سرية لملفات PMA-26-XXX",
-      "تذكيرات السحب والنقل وحفظ الأجنة",
+      "متابعة سرية للدورات الهرمونية PMA-26-XXX",
+      "التحقق المزدوج وجرد خزانات التجميد Cryo-Bank",
       "ملخص سريع للتحاليل الهرمونية ومخبر الأجنة",
     ],
   },
@@ -208,12 +226,15 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     shortFr: "Accueil 24/7",
     shortAr: "الاستقبال",
     descriptionFr:
-      "Réception en temps réel des demandes LBF Care & site web, confirmation WhatsApp, check-in et chambres.",
+      "Réception LBF Care 24/7, Check-in, génération Devis PDF, turnover Suites VIP et alertes inter-étages.",
     descriptionAr:
-      "استقبال حجوزات الموقع ومساعد LBF لحظياً، التأكيد عبر واتساب، تسجيل الوصول وتجهيز الغرف.",
+      "استقبال حجوزات LBF Care، تسجيل الوصول، إصدار عروض الأسعار Devis، تجهيز الغرف وتنبيهات الطوابق.",
     defaultModule: "appointments",
-    modules: ["appointments", "schedule", "beds"],
+    modules: ["appointments", "analytics", "beds", "schedule"],
     canViewPmaConfidential: false,
+    canViewFinancials: false,
+    canCreateDevis: true,
+    canUseClinicalScribe: false,
     canEditSchedule: false,
     canManageAppointments: true,
     canManageBeds: true,
@@ -222,15 +243,15 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     canManageUsers: false,
     aiCapabilitiesFr: [
       "Recherche & confirmation instantanée des RDV",
-      "Création rapide d'un passage sans RDV ou urgence",
-      "Vérification des chambres & suites disponibles",
-      "Préparation des messages de confirmation WhatsApp",
+      "Génération de Devis LBF PDF & WhatsApp",
+      "Suivi turnover des chambres & Suites VIP",
+      "Envoi d'alertes urgentes vers Blocs & Scanner",
     ],
     aiCapabilitiesAr: [
       "بحث وتأكيد فوري لطلبات المواعيد",
-      "تسجيل سريع لحالة مستعجلة أو مراجع مباشر",
-      "معرفة الغرف والأجنحة الشاغرة لحظياً",
-      "تجهيز رسائل التأكيد عبر واتساب",
+      "إصدار عروض أسعار رسمية Devis PDF وواتساب",
+      "متابعة مؤقّت تجهيز الغرف والأجنحة VIP",
+      "إرسال تنبيهات مستعجلة للعمليات والسكانير",
     ],
   },
   diagnostic: {
@@ -240,12 +261,15 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     shortFr: "Labo • Radio",
     shortAr: "مخبر • أشعة",
     descriptionFr:
-      "Publication sécurisée des bilans & comptes-rendus Scanner Siemens vers l'Espace Patient + pharmacie hospitalière.",
+      "Publication des bilans & Scanners Siemens vers l'Espace Patient, alertes biologiques et pharmacie.",
     descriptionAr:
-      "اعتماد ونشر تقارير المخبر والسكانير Siemens مباشرة نحو فضاء المريض + متابعة مخزون الصيدلية الاستشفائية.",
+      "نشر تقارير المخبر والسكانير Siemens لفضاء المريض، تنبيهات النتائج الحرجة ومخزون الصيدلية.",
     defaultModule: "diagnostic",
     modules: ["diagnostic", "appointments"],
     canViewPmaConfidential: false,
+    canViewFinancials: false,
+    canCreateDevis: false,
+    canUseClinicalScribe: false,
     canEditSchedule: false,
     canManageAppointments: false,
     canManageBeds: false,
@@ -253,14 +277,14 @@ export const ROLE_DEFINITIONS: Record<AdminRole, RoleDefinition> = {
     canEditCms: false,
     canManageUsers: false,
     aiCapabilitiesFr: [
-      "Validation & publication d'un bilan vers Espace Patient",
-      "Priorisation des examens Scanner & Labo urgents",
-      "Contrôle du stock pharmacie & alertes péremption",
+      "Validation & publication vers Espace Patient",
+      "Alerte critique vers le médecin prescripteur",
+      "Contrôle stock pharmacie & péremptions",
     ],
     aiCapabilitiesAr: [
       "اعتماد ونشر نتيجة تحليل نحو فضاء المريض",
-      "ترتيب أولويات فحوصات السكانير والمخبر المستعجلة",
-      "مراقبة مخزون الصيدلية وتنبيهات انتهاء الصلاحية",
+      "تنبيه فوري للطبيب عند رصد نتيجة حرجة",
+      "مراقبة مخزون الصيدلية وتواريخ الصلاحية",
     ],
   },
 };
@@ -376,6 +400,16 @@ export const INITIAL_STAFF_ACCOUNTS: StaffAccount[] = [
   },
 ];
 
+export interface SoapClinicalNote {
+  id: string;
+  createdAt: string;
+  authorName: string;
+  motif: string;
+  observations: string;
+  plan: string;
+  followUp: string;
+}
+
 export type AppointmentStatus =
   | "pending"
   | "confirmed"
@@ -405,6 +439,9 @@ export interface HospitalAppointment {
   patientPhone: string;
   notes?: string;
   clinicalNote?: string;
+  allergies?: string;
+  preAnesthesiaCleared?: boolean;
+  soapNotes?: SoapClinicalNote[];
   isUrgent: boolean;
   status: AppointmentStatus;
   source: AppointmentSource;
@@ -421,6 +458,7 @@ export interface HospitalRoom {
   labelFr: string;
   labelAr: string;
   status: RoomStatus;
+  preparingSince?: string;
   patientInitials?: string;
   attendingDoctor?: string;
   serviceFr?: string;
@@ -447,6 +485,13 @@ export type PmaStage =
   | "embryologie"
   | "suivi_grossesse";
 
+export interface PmaCryoLocation {
+  tank: string;
+  cane: string;
+  straws: number;
+  consentValidUntil: string;
+}
+
 export interface PmaConfidentialCase {
   id: string;
   code: string;
@@ -460,6 +505,15 @@ export interface PmaConfidentialCase {
   nextMilestoneAr: string;
   cryoStored: boolean;
   priority: "standard" | "monitoring_today";
+  cycleDay: number;
+  amh: string;
+  estradiol: string;
+  folliclesCount: number;
+  witnessPrimary: string;
+  witnessSecondary: string;
+  witnessVerified: boolean;
+  witnessVerifiedAt?: string;
+  cryoLocation?: PmaCryoLocation;
 }
 
 export type DiagnosticStatus = "draft" | "validated" | "published";
@@ -493,6 +547,40 @@ export interface PharmacyStockItem {
   status: "optimal" | "low" | "critical";
 }
 
+export interface InterFloorAlert {
+  id: string;
+  timestamp: string;
+  fromFloor: string;
+  toFloor: string;
+  titleFr: string;
+  titleAr: string;
+  detailFr: string;
+  detailAr: string;
+  severity: "urgent" | "clinical" | "vip";
+  acknowledged: boolean;
+  acknowledgedBy?: string;
+}
+
+export interface QuoteLineItem {
+  labelFr: string;
+  labelAr: string;
+  amountDzd: number;
+}
+
+export interface HospitalQuoteDevis {
+  id: string;
+  reference: string;
+  patientName: string;
+  patientPhone: string;
+  poleFr: string;
+  poleAr: string;
+  items: QuoteLineItem[];
+  totalDzd: number;
+  status: "draft" | "sent" | "approved";
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface SiteCmsSettings {
   announcementEnabled: boolean;
   announcementFr: string;
@@ -521,6 +609,8 @@ export interface HospitalOperationalSnapshot {
   pmaCases: PmaConfidentialCase[];
   diagnosticReports: DiagnosticReportRecord[];
   pharmacyStock: PharmacyStockItem[];
+  interFloorAlerts: InterFloorAlert[];
+  quotesDevis: HospitalQuoteDevis[];
   staffAccounts: StaffAccount[];
   cmsSettings: SiteCmsSettings;
   auditLogs: SecurityAuditEntry[];

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutDashboard,
+  BarChart3,
   Calendar,
   Clock,
   BedDouble,
@@ -36,6 +37,9 @@ import { LbfLogo, LbfMonogramSvg } from "@/components/LbfLogo";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AdminLoginScreen } from "@/components/admin/AdminLoginScreen";
 import { AdminExecutiveAiDrawer } from "@/components/admin/AdminExecutiveAiDrawer";
+import { AnalyticsAndDevisModule } from "@/components/admin/AnalyticsAndDevisModule";
+import { Patient360Drawer } from "@/components/admin/Patient360Drawer";
+import { PmaVaultDrawer } from "@/components/admin/PmaVaultDrawer";
 import {
   AppointmentsModule,
   BedsAndOrModule,
@@ -46,6 +50,32 @@ import {
   ScheduleModule,
   SecurityModule,
 } from "@/components/admin/AdminModulesViews";
+
+const SIDEBAR_GROUPS: {
+  id: string;
+  labelFr: string;
+  labelAr: string;
+  modules: AdminModuleId[];
+}[] = [
+  {
+    id: "command",
+    labelFr: "COMMANDEMENT",
+    labelAr: "القيادة والتوجيه",
+    modules: ["overview", "analytics"],
+  },
+  {
+    id: "clinical",
+    labelFr: "CLINIQUE & SOINS",
+    labelAr: "الرعاية والعمليات",
+    modules: ["appointments", "beds", "pma", "diagnostic"],
+  },
+  {
+    id: "governance",
+    labelFr: "GOUVERNANCE",
+    labelAr: "الحوكمة والإدارة",
+    modules: ["schedule", "cms", "security"],
+  },
+];
 
 const MODULE_META: Record<
   AdminModuleId,
@@ -60,9 +90,14 @@ const MODULE_META: Record<
     ar: "النظرة التنفيذية والطوابق الـ 7",
     icon: <LayoutDashboard className="w-4 h-4" strokeWidth={1.5} />,
   },
+  analytics: {
+    fr: "Analytics & Devis DZD",
+    ar: "التحليلات وعروض الأسعار",
+    icon: <BarChart3 className="w-4 h-4" strokeWidth={1.5} />,
+  },
   appointments: {
-    fr: "Rendez-vous & LBF Care",
-    ar: "المواعيد وحجوزات LBF",
+    fr: "Rendez-vous & Dossiers 360°",
+    ar: "المواعيد وملفات 360°",
     icon: <Calendar className="w-4 h-4" strokeWidth={1.5} />,
   },
   schedule: {
@@ -114,6 +149,11 @@ export default function AdminDashboardPage() {
   const [cmdQuery, setCmdQuery] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [mutating, setMutating] = useState(false);
+  const [selectedPatientAptId, setSelectedPatientAptId] = useState<string | null>(
+    null
+  );
+  const [selectedPmaCaseId, setSelectedPmaCaseId] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -236,20 +276,36 @@ export default function AdminDashboardPage() {
       payload: Record<string, unknown>,
       toastMsg?: string
     ) => {
-      const res = await fetch("/api/admin/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, payload }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          snapshot?: HospitalOperationalSnapshot;
-        };
-        if (data.snapshot) setSnapshot(data.snapshot);
-        if (toastMsg) showToast(toastMsg);
+      setMutating(true);
+      try {
+        const res = await fetch("/api/admin/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, payload }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            snapshot?: HospitalOperationalSnapshot;
+          };
+          if (data.snapshot) setSnapshot(data.snapshot);
+          if (toastMsg) showToast(toastMsg);
+        }
+      } finally {
+        setMutating(false);
       }
     },
     [showToast]
+  );
+
+  const selectedPatientAppointment = useMemo(
+    () =>
+      snapshot?.appointments.find((a) => a.id === selectedPatientAptId) || null,
+    [snapshot, selectedPatientAptId]
+  );
+
+  const selectedPmaCase = useMemo(
+    () => snapshot?.pmaCases.find((c) => c.id === selectedPmaCaseId) || null,
+    [snapshot, selectedPmaCaseId]
   );
 
   const allowedModules = useMemo(
@@ -288,6 +344,8 @@ export default function AdminDashboardPage() {
   const roleDef = ROLE_DEFINITIONS[staff.role];
   const pendingCount =
     snapshot?.appointments.filter((a) => a.status === "pending").length || 0;
+  const activeAlertCount =
+    (snapshot?.interFloorAlerts || []).filter((al) => !al.acknowledged).length;
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-anthracite text-ivory">
@@ -351,36 +409,54 @@ export default function AdminDashboardPage() {
         )}
       </div>
 
-      {/* Role-Filtered Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {allowedModules.map((mod) => {
-          const meta = MODULE_META[mod];
-          const active = activeModule === mod;
+      {/* Role-Filtered 3-Group Architectural Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-4">
+        {SIDEBAR_GROUPS.map((group) => {
+          const groupModules = group.modules.filter((m) =>
+            allowedModules.includes(m)
+          );
+          if (groupModules.length === 0) return null;
           return (
-            <button
-              key={mod}
-              type="button"
-              onClick={() => navigateSafely(mod)}
-              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-                active
-                  ? "bg-white/12 text-champagne border border-champagne/25"
-                  : "text-ivory/75 hover:bg-white/6 hover:text-ivory border border-transparent"
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className={active ? "text-wood" : "text-ivory/60"}>
-                  {meta.icon}
-                </span>
-                <span className="truncate">
-                  {lang === "ar" ? meta.ar : meta.fr}
-                </span>
-              </span>
-              {mod === "appointments" && pendingCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-wood text-white text-[10px] font-semibold">
-                  {pendingCount}
-                </span>
-              )}
-            </button>
+            <div key={group.id} className="space-y-1">
+              <p className="px-3 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ivory/40">
+                {lang === "ar" ? group.labelAr : group.labelFr}
+              </p>
+              {groupModules.map((mod) => {
+                const meta = MODULE_META[mod];
+                const active = activeModule === mod;
+                return (
+                  <button
+                    key={mod}
+                    type="button"
+                    onClick={() => navigateSafely(mod)}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? "bg-white/12 text-champagne border border-champagne/25"
+                        : "text-ivory/75 hover:bg-white/6 hover:text-ivory border border-transparent"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className={active ? "text-wood" : "text-ivory/60"}>
+                        {meta.icon}
+                      </span>
+                      <span className="truncate">
+                        {lang === "ar" ? meta.ar : meta.fr}
+                      </span>
+                    </span>
+                    {mod === "overview" && activeAlertCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-emergency text-white text-[10px] font-semibold">
+                        {activeAlertCount}
+                      </span>
+                    )}
+                    {mod === "appointments" && pendingCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-wood text-white text-[10px] font-semibold">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           );
         })}
       </nav>
@@ -583,10 +659,32 @@ export default function AdminDashboardPage() {
                   tursoConnected={tursoConnected}
                   onMutate={handleMutate}
                   onNavigateModule={navigateSafely}
+                  onOpenPatient360={(id) => setSelectedPatientAptId(id)}
                   onOpenAi={(t) => {
                     setAiTab(t);
                     setAiOpen(true);
                   }}
+                />
+              )}
+              {activeModule === "analytics" && (
+                <AnalyticsAndDevisModule
+                  snapshot={snapshot}
+                  perms={roleDef}
+                  lang={lang}
+                  busy={mutating}
+                  onAction={(action, payload) =>
+                    handleMutate(
+                      action,
+                      payload,
+                      action === "create_devis"
+                        ? lang === "ar"
+                          ? "تم إصدار وحفظ عرض السعر الرسمي"
+                          : "Devis officiel LBF créé et archivé"
+                        : lang === "ar"
+                        ? "تم تحديث حالة عرض السعر"
+                        : "Statut du devis mis à jour"
+                    )
+                  }
                 />
               )}
               {activeModule === "appointments" && (
@@ -596,6 +694,7 @@ export default function AdminDashboardPage() {
                   tursoConnected={tursoConnected}
                   onMutate={handleMutate}
                   onNavigateModule={navigateSafely}
+                  onOpenPatient360={(id) => setSelectedPatientAptId(id)}
                   onOpenAi={(t) => {
                     setAiTab(t);
                     setAiOpen(true);
@@ -635,6 +734,7 @@ export default function AdminDashboardPage() {
                   tursoConnected={tursoConnected}
                   onMutate={handleMutate}
                   onNavigateModule={navigateSafely}
+                  onOpenPmaVault={(id) => setSelectedPmaCaseId(id)}
                   onOpenAi={(t) => {
                     setAiTab(t);
                     setAiOpen(true);
@@ -753,6 +853,50 @@ export default function AdminDashboardPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Patient 360° & Ambient AI Clinical Scribe Drawer */}
+      <Patient360Drawer
+        appointment={selectedPatientAppointment}
+        diagnosticReports={snapshot?.diagnosticReports || []}
+        perms={roleDef}
+        lang={lang}
+        busy={mutating}
+        onClose={() => setSelectedPatientAptId(null)}
+        onAction={(action, payload) =>
+          handleMutate(
+            action,
+            payload,
+            action === "save_soap_note"
+              ? lang === "ar"
+                ? "تم حفظ بطاقة SOAP في ملف المريض"
+                : "Fiche SOAP enregistrée dans le dossier 360°"
+              : lang === "ar"
+              ? "تم تحديث بيانات السلامة والتخدير"
+              : "Sécurité clinique & pré-anesthésie mises à jour"
+          )
+        }
+      />
+
+      {/* Confidential PMA eIVF & Double-Witness Vault Drawer */}
+      <PmaVaultDrawer
+        pmaCase={selectedPmaCase}
+        lang={lang}
+        busy={mutating}
+        onClose={() => setSelectedPmaCaseId(null)}
+        onAction={(action, payload) =>
+          handleMutate(
+            action,
+            payload,
+            action === "verify_pma_witness"
+              ? lang === "ar"
+                ? "تم اعتماد وختم التحقق المزدوج Double-Witness"
+                : "Double-Witness électronique scellé dans l'audit"
+              : lang === "ar"
+              ? "تم تحديث مرحلة ملف PMA السري"
+              : "Étape du dossier PMA mise à jour"
+          )
+        }
+      />
 
       {/* Role-Aware LBF Executive AI Drawer & Persistent Voice Pill */}
       <AdminExecutiveAiDrawer

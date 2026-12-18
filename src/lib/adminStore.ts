@@ -7,7 +7,9 @@ import {
   type DiagnosticReportRecord,
   type HospitalAppointment,
   type HospitalOperationalSnapshot,
+  type HospitalQuoteDevis,
   type HospitalRoom,
+  type InterFloorAlert,
   type OperatingBlockCase,
   type PharmacyStockItem,
   type PmaConfidentialCase,
@@ -19,6 +21,8 @@ import {
 
 function buildInitialSnapshot(): HospitalOperationalSnapshot {
   const now = new Date().toISOString();
+  const twelveMinsAgo = new Date(Date.now() - 12 * 60 * 1000 - 18 * 1000).toISOString();
+  const fortyMinsAgo = new Date(Date.now() - 40 * 60 * 1000).toISOString();
 
   const appointments: HospitalAppointment[] = [
     {
@@ -56,6 +60,20 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       patientName: "Karim Boudjema",
       patientPhone: "0661 44 12 87",
       notes: "Consultation pré-coloscopie sous anesthésie générale",
+      allergies: "Aucune allergie médicamenteuse connue",
+      preAnesthesiaCleared: true,
+      soapNotes: [
+        {
+          id: "soap-102-1",
+          createdAt: fortyMinsAgo,
+          authorName: "Dr. Belghanem Farid",
+          motif: "Bilan coloscopie diagnostique sous anesthésie générale",
+          observations:
+            "Douleurs abdominales basses intermittentes depuis 6 semaines sans fièvre. Examen abdominal souple, bilan biologique (NFS / TP) normal.",
+          plan: "Indication de coloscopie totale sous AG sur colonne Fujifilm (RDC). Préparation colique expliquée, accord pré-anesthésie validé par Dr. Chellali.",
+          followUp: "Contrôle résultats biopsies à J+10 en consultation Gastrologie.",
+        },
+      ],
       isUrgent: false,
       status: "checked_in",
       source: "lbf_care_chat",
@@ -74,6 +92,8 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       patientName: "Salima Khelifi",
       patientPhone: "0770 91 34 55",
       notes: "Suivi anémie ferriprive + bilan biologique récent",
+      allergies: "Pénicilline (rash cutané léger)",
+      preAnesthesiaCleared: false,
       isUrgent: false,
       status: "pending",
       source: "lbf_care_voice",
@@ -134,6 +154,20 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       patientName: "Meriem Ziane",
       patientPhone: "0662 85 11 40",
       notes: "Consultation pré-anesthésique — accouchement sans douleur (péridurale)",
+      allergies: "Aucune allergie connue • Grossesse 36 SA",
+      preAnesthesiaCleared: true,
+      soapNotes: [
+        {
+          id: "soap-106-1",
+          createdAt: fortyMinsAgo,
+          authorName: "Dr. Chellali Mohamed Reda",
+          motif: "Consultation pré-anesthésique — Analgésie péridurale obstétricale",
+          observations:
+            "ASA II (grossesse 36 SA), Mallampati I, rachis lombaire libre, plaquettes 218 G/L, TP 96 %. Tension artérielle 115/70 mmHg.",
+          plan: "Accord formel pour analgésie péridurale en salle ALVO Preludium. Consentement éclairé signé et dossier transmis à l'équipe Maternité.",
+          followUp: "Appel de garde anesthésie 24/7 dès l'admission en travail.",
+        },
+      ],
       isUrgent: false,
       status: "confirmed",
       source: "lbf_care_chat",
@@ -222,6 +256,7 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       labelFr: "Chambre Hillrom 302",
       labelAr: "غرفة Hillrom 302",
       status: "preparing",
+      preparingSince: twelveMinsAgo,
       serviceFr: "Hospitalisation",
       serviceAr: "الاستشفاء",
       updatedAt: now,
@@ -357,6 +392,20 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       nextMilestoneAr: "نقل الأجنة اليوم 5 • غداً 10:00",
       cryoStored: true,
       priority: "monitoring_today",
+      cycleDay: 16,
+      amh: "2.8 ng/mL",
+      estradiol: "2 140 pg/mL",
+      folliclesCount: 11,
+      witnessPrimary: "Dr. Saboundji Sabrina",
+      witnessSecondary: "Chebana Chiraz",
+      witnessVerified: true,
+      witnessVerifiedAt: fortyMinsAgo,
+      cryoLocation: {
+        tank: "Cuve LN2 #A2",
+        cane: "Canne C-14",
+        straws: 3,
+        consentValidUntil: "12/2027",
+      },
     },
     {
       id: "pma-2",
@@ -371,6 +420,13 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       nextMilestoneAr: "متابعة بالإيكوغرافي + تحليل الهرمونات • الخميس 09:00",
       cryoStored: false,
       priority: "monitoring_today",
+      cycleDay: 9,
+      amh: "3.4 ng/mL",
+      estradiol: "1 480 pg/mL",
+      folliclesCount: 9,
+      witnessPrimary: "Chebana Chiraz",
+      witnessSecondary: "Dr. Saboundji Sabrina",
+      witnessVerified: false,
     },
     {
       id: "pma-3",
@@ -385,6 +441,13 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       nextMilestoneAr: "تحاليل الخصوبة الطابق (-1) • اليوم",
       cryoStored: false,
       priority: "standard",
+      cycleDay: 3,
+      amh: "En cours",
+      estradiol: "42 pg/mL",
+      folliclesCount: 14,
+      witnessPrimary: "Dr. Saboundji Sabrina",
+      witnessSecondary: "Chebana Chiraz",
+      witnessVerified: false,
     },
     {
       id: "pma-4",
@@ -399,6 +462,20 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
       nextMilestoneAr: "إيكوغرافي الثلاثي الأول 3D/4D • الأحد 11:00",
       cryoStored: true,
       priority: "standard",
+      cycleDay: 84,
+      amh: "2.1 ng/mL",
+      estradiol: "Suivi T1 OK",
+      folliclesCount: 0,
+      witnessPrimary: "Chebana Chiraz",
+      witnessSecondary: "Dr. Saboundji Sabrina",
+      witnessVerified: true,
+      witnessVerifiedAt: fortyMinsAgo,
+      cryoLocation: {
+        tank: "Cuve LN2 #A1",
+        cane: "Canne B-08",
+        straws: 2,
+        consentValidUntil: "09/2027",
+      },
     },
   ];
 
@@ -507,6 +584,112 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
     },
   ];
 
+  const interFloorAlerts: InterFloorAlert[] = [
+    {
+      id: "alrt-1",
+      timestamp: now,
+      fromFloor: "RDC (Urgences)",
+      toFloor: "Étage 1 (Blocs ALVO)",
+      titleFr: "Patient chirurgical prioritaire — Rachid Touati",
+      titleAr: "حالة جراحية مستعجلة — رشيد تواتي",
+      detailFr:
+        "Avis Dr. Bouasria demandé en urgence • Préparer bilan pré-opératoire & disponibilité Bloc 2.",
+      detailAr:
+        "مطلوب فحص د. بوعسرية فوراً • تحضير فحوصات ما قبل العملية وجهوزية قاعة العمليات 2.",
+      severity: "urgent",
+      acknowledged: false,
+    },
+    {
+      id: "alrt-2",
+      timestamp: fortyMinsAgo,
+      fromFloor: "Niveau -1 (Labo)",
+      toFloor: "RDC (Hématologie)",
+      titleFr: "Hémoglobine basse (11,4 g/dL) — Salima Khelifi",
+      titleAr: "انخفاض الهيموغلوبين (11.4 غ/دل) — سليمة خليفي",
+      detailFr:
+        "Bilan martial & ferritinémie prêts (LBF-2026-908) pour la consultation d'Hématologie du Jeudi.",
+      detailAr:
+        "تحليل الحديد والفيريتين جاهز (LBF-2026-908) لاستشارة أمراض الدم ليوم الخميس.",
+      severity: "clinical",
+      acknowledged: false,
+    },
+    {
+      id: "alrt-3",
+      timestamp: fortyMinsAgo,
+      fromFloor: "Accueil RDC",
+      toFloor: "Étage 4 (Suites VIP)",
+      titleFr: "Préparation Suite Privée VIP 403 — Arrivée 15h00",
+      titleAr: "تجهيز الجناح الخاص VIP 403 — وصول الساعة 15:00",
+      detailFr:
+        "Accueil hôtelier personnalisé demandé (protocole Dr. Djaffar Lemdani).",
+      detailAr: "مطلوب تجهيز فندقي خاص لاستقبال مريض د. جعفر لمداني.",
+      severity: "vip",
+      acknowledged: true,
+      acknowledgedBy: "Coordination Accueil 24/7",
+    },
+  ];
+
+  const quotesDevis: HospitalQuoteDevis[] = [
+    {
+      id: "dev-1",
+      reference: "DEV-LBF-2601",
+      patientName: "Meriem Ziane",
+      patientPhone: "0662 85 11 40",
+      poleFr: "Maternité & Suites VIP",
+      poleAr: "الولادة والأجنحة VIP",
+      items: [
+        {
+          labelFr: "Forfait Accouchement Voie Basse (Salle ALVO Preludium)",
+          labelAr: "باقة الولادة الطبيعية (قاعة ALVO Preludium)",
+          amountDzd: 95000,
+        },
+        {
+          labelFr: "Analgésie Péridurale 24/7 (Dr. Chellali / Dr. Khamis)",
+          labelAr: "الولادة بدون ألم — إبرة الظهر 24/7",
+          amountDzd: 35000,
+        },
+        {
+          labelFr: "Séjour Suite Privée VIP (2 nuits • Pension complète)",
+          labelAr: "إقامة جناح خاص VIP (ليلتان مع ضيافة كاملة)",
+          amountDzd: 55000,
+        },
+      ],
+      totalDzd: 185000,
+      status: "approved",
+      createdBy: "Coordination Accueil 24/7",
+      createdAt: fortyMinsAgo,
+    },
+    {
+      id: "dev-2",
+      reference: "DEV-LBF-2602",
+      patientName: "N. & K. Mansouri",
+      patientPhone: "0554 18 29 10",
+      poleFr: "Centre PMA & Fertilité",
+      poleAr: "مركز المساعدة على الإنجاب PMA",
+      items: [
+        {
+          labelFr: "Protocole Complet FIV / ICSI — Ponction & Laboratoire",
+          labelAr: "بروتوكول كامل أطفال الأنابيب FIV / ICSI والمخبر",
+          amountDzd: 265000,
+        },
+        {
+          labelFr: "Anesthésie Ponction + Chambre Repos Étage 2",
+          labelAr: "تخدير السحب وغرفة الراحة الطابق 2",
+          amountDzd: 40000,
+        },
+        {
+          labelFr: "Vitrification & Cryoconservation (1ère année)",
+          labelAr: "التزجيج وحفظ الأجنة بالتجميد (السنة الأولى)",
+          amountDzd: 35000,
+        },
+      ],
+      totalDzd: 340000,
+      status: "sent",
+      createdBy: "Dr. Awatef Chebila",
+      createdAt: now,
+    },
+  ];
+
   const cmsSettings: SiteCmsSettings = {
     announcementEnabled: false,
     announcementFr:
@@ -559,6 +742,8 @@ function buildInitialSnapshot(): HospitalOperationalSnapshot {
     pmaCases,
     diagnosticReports,
     pharmacyStock,
+    interFloorAlerts,
+    quotesDevis,
     staffAccounts: [...INITIAL_STAFF_ACCOUNTS],
     cmsSettings,
     auditLogs,
@@ -651,9 +836,26 @@ export async function loadHospitalSnapshot(): Promise<HospitalOperationalSnapsho
     const rawJson = firstRes?.response?.result?.rows?.[0]?.[0]?.value;
     if (rawJson) {
       try {
-        const parsed = JSON.parse(rawJson) as HospitalOperationalSnapshot;
-        globalStore.__lbfHospitalSnapshot = parsed;
-        return parsed;
+        const seed = buildInitialSnapshot();
+        const parsed = JSON.parse(rawJson) as Partial<HospitalOperationalSnapshot>;
+        const hydrated: HospitalOperationalSnapshot = {
+          ...seed,
+          ...parsed,
+          interFloorAlerts: Array.isArray(parsed.interFloorAlerts)
+            ? parsed.interFloorAlerts
+            : seed.interFloorAlerts,
+          quotesDevis: Array.isArray(parsed.quotesDevis)
+            ? parsed.quotesDevis
+            : seed.quotesDevis,
+          pmaCases: Array.isArray(parsed.pmaCases)
+            ? parsed.pmaCases.map((c, idx) => ({
+                ...(seed.pmaCases[idx] || seed.pmaCases[0]),
+                ...c,
+              }))
+            : seed.pmaCases,
+        };
+        globalStore.__lbfHospitalSnapshot = hydrated;
+        return hydrated;
       } catch {
         // Fall through to seed
       }
@@ -733,6 +935,8 @@ export function scopeSnapshotForRole(
     ...snapshot,
     appointments: scopedAppointments,
     pmaCases: def.canViewPmaConfidential ? snapshot.pmaCases : [],
+    quotesDevis:
+      def.canViewFinancials || def.canCreateDevis ? snapshot.quotesDevis : [],
     auditLogs:
       role === "superadmin" || role === "cofounder" ? snapshot.auditLogs : [],
     staffAccounts:
@@ -781,6 +985,18 @@ export function summarizeHospitalMetrics(
     (p) => p.status === "low" || p.status === "critical"
   );
 
+  const activeInterFloorAlerts = (snapshot.interFloorAlerts || []).filter(
+    (al) => !al.acknowledged
+  ).length;
+  const quotesAllowed =
+    ROLE_DEFINITIONS[role].canViewFinancials ||
+    ROLE_DEFINITIONS[role].canCreateDevis;
+  const approvedDevisTotalDzd = quotesAllowed
+    ? (snapshot.quotesDevis || [])
+        .filter((q) => q.status === "approved")
+        .reduce((acc, q) => acc + q.totalDzd, 0)
+    : undefined;
+
   return {
     totalAppointments: snapshot.appointments.length,
     pendingAppointments: pendingCount,
@@ -791,6 +1007,9 @@ export function summarizeHospitalMetrics(
     availableVipSuites: availableVip.map((r) => r.number),
     activeOrCases: snapshot.orSchedule.length,
     pendingDiagnosticReports: pendingReports.length,
+    activeInterFloorAlerts,
+    quotesDevisCount: quotesAllowed ? (snapshot.quotesDevis || []).length : undefined,
+    approvedDevisTotalDzd,
     lowPharmacyAlerts: lowPharmacy.map((p) => `${p.nameFr} (${p.quantity} ${p.unit})`),
     pmaActiveCases: ROLE_DEFINITIONS[role].canViewPmaConfidential
       ? snapshot.pmaCases.length
@@ -845,7 +1064,9 @@ export function updateRoomStatusInSnapshot(
   } else if (patientInitials) {
     room.patientInitials = patientInitials;
   }
-  room.updatedAt = new Date().toISOString();
+  const nowIso = new Date().toISOString();
+  room.preparingSince = status === "preparing" ? nowIso : undefined;
+  room.updatedAt = nowIso;
   return room;
 }
 

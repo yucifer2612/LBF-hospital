@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -27,6 +27,12 @@ import {
   Save,
   UserCheck,
   Star,
+  BellRing,
+  ClipboardCheck,
+  Send,
+  Snowflake,
+  Stethoscope,
+  Timer,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -59,6 +65,8 @@ export interface ModuleCommonProps {
   ) => Promise<void>;
   onNavigateModule: (mod: AdminModuleId) => void;
   onOpenAi: (tab: "chat" | "voice") => void;
+  onOpenPatient360?: (appointmentId: string) => void;
+  onOpenPmaVault?: (caseId: string) => void;
 }
 
 const STATUS_BADGE: Record<
@@ -124,11 +132,45 @@ const ROOM_STATUS_META: Record<
 export function OverviewModule({
   snapshot,
   staff,
+  onMutate,
   onNavigateModule,
   onOpenAi,
+  onOpenPatient360,
 }: ModuleCommonProps) {
   const { lang } = useLanguage();
   const perms = ROLE_DEFINITIONS[staff.role];
+  const [alertComposerOpen, setAlertComposerOpen] = useState(false);
+  const [alertToFloor, setAlertToFloor] = useState("Étage 1 (Blocs ALVO)");
+  const [alertSeverity, setAlertSeverity] = useState<"urgent" | "clinical" | "vip">("clinical");
+  const [alertTitle, setAlertTitle] = useState("");
+  const [alertDetail, setAlertDetail] = useState("");
+
+  const activeAlerts = (snapshot.interFloorAlerts || []).filter(
+    (al) => !al.acknowledged
+  );
+
+  const handleDispatchAlert = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!alertTitle.trim()) return;
+    await onMutate(
+      "create_interfloor_alert",
+      {
+        fromFloor: lang === "ar" ? staff.floorAr : staff.floorFr,
+        toFloor: alertToFloor,
+        titleFr: alertTitle.trim(),
+        titleAr: alertTitle.trim(),
+        detailFr: alertDetail.trim(),
+        detailAr: alertDetail.trim(),
+        severity: alertSeverity,
+      },
+      lang === "ar"
+        ? "تم إرسال التنبيه بين الطوابق فوراً"
+        : "Alerte inter-étages diffusée en temps réel"
+    );
+    setAlertTitle("");
+    setAlertDetail("");
+    setAlertComposerOpen(false);
+  };
 
   const pendingApts = snapshot.appointments.filter((a) => a.status === "pending");
   const urgentApts = snapshot.appointments.filter(
@@ -372,6 +414,199 @@ export function OverviewModule({
         </button>
       </div>
 
+      {/* Live Inter-Floor Handoff Alerts Banner */}
+      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-anthracite text-champagne flex items-center justify-center shrink-0">
+              <BellRing className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="heading-sans text-sm font-semibold text-anthracite flex items-center gap-2">
+                <span>
+                  {lang === "ar"
+                    ? "تنبيهات التنسيق المباشر بين الطوابق"
+                    : "Alertes & Passations Inter-Étages"}
+                </span>
+                {activeAlerts.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-emergency text-white text-[10px] font-semibold">
+                    {activeAlerts.length}
+                  </span>
+                )}
+              </h3>
+              <p className="text-[11px] text-ink-muted">
+                {lang === "ar"
+                  ? "تواصل فوري بين الاستعجالات، العمليات ALVO، المخبر والأجنحة VIP."
+                  : "Liaison instantanée Urgences RDC ↔ Blocs ALVO ↔ Labo (-1) ↔ Suites VIP."}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setAlertComposerOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-ivory hover:bg-ivory-warm border border-taupe/25 text-xs font-medium text-anthracite cursor-pointer shrink-0"
+          >
+            <Send className="w-3.5 h-3.5 text-mineral" />
+            <span>
+              {lang === "ar" ? "+ تنبيه بين الطوابق" : "+ Alerte Inter-Étages"}
+            </span>
+          </button>
+        </div>
+
+        {alertComposerOpen && (
+          <form
+            onSubmit={handleDispatchAlert}
+            className="p-3.5 rounded-xl bg-ivory border border-wood/30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end"
+          >
+            <div className="space-y-1 min-w-0">
+              <label className="text-[10px] font-semibold uppercase text-taupe-dark">
+                {lang === "ar" ? "الطابق المستهدف" : "Destination"}
+              </label>
+              <select
+                value={alertToFloor}
+                onChange={(e) => setAlertToFloor(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white border border-taupe/25 text-xs text-anthracite outline-none"
+              >
+                <option value="Étage 1 (Blocs ALVO)">Étage 1 — Blocs ALVO</option>
+                <option value="Étage 2 (Centre PMA & Maternité)">Étage 2 — PMA & Maternité</option>
+                <option value="Étage 4 (Suites VIP)">Étage 4 — Suites VIP</option>
+                <option value="Niveau -1 (Labo & Siemens)">Niveau -1 — Labo & Siemens</option>
+                <option value="RDC (Urgences & Accueil)">RDC — Urgences & Accueil</option>
+              </select>
+            </div>
+
+            <div className="space-y-1 min-w-0">
+              <label className="text-[10px] font-semibold uppercase text-taupe-dark">
+                {lang === "ar" ? "الأولوية" : "Priorité"}
+              </label>
+              <select
+                value={alertSeverity}
+                onChange={(e) =>
+                  setAlertSeverity(e.target.value as "urgent" | "clinical" | "vip")
+                }
+                className="w-full px-3 py-2 rounded-xl bg-white border border-taupe/25 text-xs text-anthracite outline-none"
+              >
+                <option value="urgent">{lang === "ar" ? "مستعجل" : "Urgent"}</option>
+                <option value="clinical">{lang === "ar" ? "طبي / سريري" : "Clinique"}</option>
+                <option value="vip">{lang === "ar" ? "ضيافة VIP" : "Accueil VIP"}</option>
+              </select>
+            </div>
+
+            <div className="space-y-1 min-w-0">
+              <label className="text-[10px] font-semibold uppercase text-taupe-dark">
+                {lang === "ar" ? "عنوان التنبيه" : "Message court"}
+              </label>
+              <input
+                required
+                type="text"
+                value={alertTitle}
+                onChange={(e) => setAlertTitle(e.target.value)}
+                placeholder={
+                  lang === "ar"
+                    ? "مثلاً: تحضير غرفة عمليات 1 لحالة طارئة"
+                    : "Ex : Préparer Bloc 1 pour admission urgente"
+                }
+                className="w-full px-3 py-2 rounded-xl bg-white border border-taupe/25 text-xs text-anthracite outline-none"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={alertDetail}
+                onChange={(e) => setAlertDetail(e.target.value)}
+                placeholder={lang === "ar" ? "تفاصيل..." : "Détails..."}
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-taupe/25 text-xs text-anthracite outline-none"
+              />
+              <button
+                type="submit"
+                className="shrink-0 px-3.5 py-2 rounded-xl bg-anthracite hover:bg-mineral text-white text-xs font-semibold cursor-pointer"
+              >
+                {lang === "ar" ? "إرسال" : "Diffuser"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {activeAlerts.length === 0 ? (
+          <p className="text-xs text-mineral bg-mineral-tint/60 border border-mineral/20 rounded-xl px-3.5 py-2.5">
+            {lang === "ar"
+              ? "جميع التنبيهات بين الطوابق تمت معالجتها واستلامها بنجاح ✓"
+              : "Toutes les alertes inter-étages ont été prises en charge ✓"}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {activeAlerts.map((al) => (
+              <div
+                key={al.id}
+                className={`min-w-0 rounded-xl border p-3.5 flex flex-col justify-between gap-2.5 ${
+                  al.severity === "urgent"
+                    ? "bg-red-50/70 border-emergency/25"
+                    : al.severity === "vip"
+                    ? "bg-ivory-warm border-wood/30"
+                    : "bg-ivory border-taupe/20"
+                }`}
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-semibold text-mineral">
+                      {al.fromFloor} → {al.toFloor}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold uppercase ${
+                        al.severity === "urgent"
+                          ? "bg-emergency text-white"
+                          : al.severity === "vip"
+                          ? "bg-wood text-white"
+                          : "bg-mineral-tint text-mineral"
+                      }`}
+                    >
+                      {al.severity === "urgent"
+                        ? lang === "ar"
+                          ? "مستعجل"
+                          : "Urgent"
+                        : al.severity === "vip"
+                        ? "VIP"
+                        : lang === "ar"
+                        ? "سريري"
+                        : "Clinique"}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-anthracite leading-snug">
+                    {lang === "ar" ? al.titleAr : al.titleFr}
+                  </p>
+                  {(al.detailFr || al.detailAr) && (
+                    <p className="text-[11px] text-ink-muted leading-relaxed">
+                      {lang === "ar" ? al.detailAr : al.detailFr}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onMutate(
+                        "acknowledge_alert",
+                        { id: al.id },
+                        lang === "ar"
+                          ? "تم استلام التنبيه بنجاح"
+                          : "Alerte prise en charge"
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-anthracite hover:bg-mineral text-white text-[10.5px] font-semibold cursor-pointer transition-colors"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-champagne" />
+                    <span>{lang === "ar" ? "استلام ومتابعة" : "Prendre en charge"}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Live 7-Floor Command Stack + Urgent Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 w-full min-w-0">
         <div className="min-w-0 overflow-hidden lg:col-span-7 rounded-2xl bg-white border border-taupe/22 p-4 sm:p-5 space-y-3.5">
@@ -444,9 +679,11 @@ export function OverviewModule({
 
             <div className="space-y-2.5">
               {snapshot.appointments.slice(0, 4).map((apt) => (
-                <div
+                <button
                   key={apt.id}
-                  className="p-3 rounded-xl bg-ivory border border-taupe/18 flex items-start justify-between gap-2 min-w-0"
+                  type="button"
+                  onClick={() => onOpenPatient360?.(apt.id)}
+                  className="w-full text-start p-3 rounded-xl bg-ivory hover:bg-ivory-warm border border-taupe/18 hover:border-wood/40 flex items-start justify-between gap-2 min-w-0 cursor-pointer transition-colors"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -475,7 +712,7 @@ export function OverviewModule({
                       ? STATUS_BADGE[apt.status].ar
                       : STATUS_BADGE[apt.status].fr}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -524,6 +761,7 @@ export function AppointmentsModule({
   snapshot,
   staff,
   onMutate,
+  onOpenPatient360,
 }: ModuleCommonProps) {
   const { lang } = useLanguage();
   const perms = ROLE_DEFINITIONS[staff.role];
@@ -828,6 +1066,19 @@ export function AppointmentsModule({
                           <span>{lang === "ar" ? "مستعجل" : "Urgent"}</span>
                         </span>
                       )}
+                      {apt.preAnesthesiaCleared && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-mineral-tint text-mineral border border-mineral/20 text-[10px] font-semibold">
+                          <ClipboardCheck className="w-3 h-3" />
+                          <span>
+                            {lang === "ar" ? "تخدير ✓" : "Pré-Anesthésie ✓"}
+                          </span>
+                        </span>
+                      )}
+                      {apt.soapNotes && apt.soapNotes.length > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ivory-warm text-wood-dark border border-wood/25 text-[10px] font-semibold">
+                          SOAP ({apt.soapNotes.length})
+                        </span>
+                      )}
                     </div>
 
                     <h4 className="heading-sans text-sm sm:text-base font-semibold text-anthracite break-words">
@@ -932,6 +1183,23 @@ export function AppointmentsModule({
                         <span>WhatsApp</span>
                       </a>
 
+                      <button
+                        type="button"
+                        onClick={() => onOpenPatient360?.(apt.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-anthracite hover:bg-wood text-champagne text-[11px] font-semibold cursor-pointer transition-colors"
+                      >
+                        <Stethoscope className="w-3.5 h-3.5" />
+                        <span>
+                          {lang === "ar"
+                            ? perms.canUseClinicalScribe
+                              ? "ملف 360° & SOAP"
+                              : "ملف 360°"
+                            : perms.canUseClinicalScribe
+                            ? "Dossier 360° & SOAP"
+                            : "Dossier 360°"}
+                        </span>
+                      </button>
+
                       {(staff.role === "doctor" ||
                         staff.role === "cofounder" ||
                         staff.role === "superadmin") && (
@@ -945,7 +1213,7 @@ export function AppointmentsModule({
                           }}
                           className="px-3 py-1.5 rounded-full bg-white hover:bg-ivory border border-taupe/25 text-taupe-dark text-[11px] font-medium cursor-pointer"
                         >
-                          {lang === "ar" ? "ملاحظة طبية" : "Note clinique"}
+                          {lang === "ar" ? "ملاحظة سريعة" : "Note rapide"}
                         </button>
                       )}
                     </div>
@@ -1131,6 +1399,28 @@ export function BedsAndOrModule({
   const { lang } = useLanguage();
   const perms = ROLE_DEFINITIONS[staff.role];
   const [floorFilter, setFloorFilter] = useState<"all" | 2 | 3 | 4>("all");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const hasPreparing = snapshot.rooms.some((r) => r.status === "preparing");
+  useEffect(() => {
+    if (!hasPreparing) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasPreparing]);
+
+  const formatTurnover = (sinceIso?: string) => {
+    if (!sinceIso) return { label: "00:00", overSla: false };
+    const elapsedSec = Math.max(
+      0,
+      Math.floor((nowMs - new Date(sinceIso).getTime()) / 1000)
+    );
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = elapsedSec % 60;
+    return {
+      label: `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`,
+      overSla: mins >= 25,
+    };
+  };
 
   const rooms = snapshot.rooms.filter((r) =>
     floorFilter === "all" ? true : r.floor === floorFilter
@@ -1214,6 +1504,31 @@ export function BedsAndOrModule({
                 </p>
               )}
 
+              {rm.status === "preparing" && (() => {
+                const timer = formatTurnover(rm.preparingSince || rm.updatedAt);
+                return (
+                  <div
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] font-medium border ${
+                      timer.overSla
+                        ? "bg-red-50 border-emergency/30 text-emergency"
+                        : "bg-mineral-tint/70 border-mineral/25 text-mineral"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Timer className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {lang === "ar"
+                          ? "مؤقّت التجهيز والتعقيم (SLA < 30 د)"
+                          : "Chrono Bio-Nettoyage (SLA < 30 min)"}
+                      </span>
+                    </span>
+                    <span className="font-mono font-bold" dir="ltr">
+                      {timer.label}
+                    </span>
+                  </div>
+                );
+              })()}
+
               {perms.canManageBeds && (
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 pt-1">
                   {(
@@ -1292,7 +1607,11 @@ export function BedsAndOrModule({
 /* ============================================================================
  * 5. CONFIDENTIAL CENTRE PMA PIPELINE (FLOOR 2)
  * ========================================================================== */
-export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
+export function PmaModule({
+  snapshot,
+  onMutate,
+  onOpenPmaVault,
+}: ModuleCommonProps) {
   const { lang } = useLanguage();
   const stages: { key: PmaStage; fr: string; ar: string }[] = [
     { key: "bilan_initial", fr: "1. Bilan Initial", ar: "1. التقييم الأولي" },
@@ -1360,11 +1679,17 @@ export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
                       >
                         {item.code}
                       </span>
-                      {item.cryoStored && (
-                        <span className="px-2 py-0.5 rounded-full bg-wood/15 text-wood-dark text-[9.5px] font-semibold">
-                          Cryo
+                      <div className="flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-taupe/20 text-anthracite text-[9.5px] font-semibold">
+                          J{item.cycleDay}
                         </span>
-                      )}
+                        {item.cryoStored && (
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-wood/15 text-wood-dark text-[9.5px] font-semibold">
+                            <Snowflake className="w-2.5 h-2.5" />
+                            Cryo
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <p className="text-xs font-semibold text-anthracite">
                       {item.coupleInitials}
@@ -1372,6 +1697,27 @@ export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
                     <p className="text-[11px] text-ink-muted leading-snug">
                       {lang === "ar" ? item.protocolAr : item.protocolFr}
                     </p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${
+                          item.witnessVerified
+                            ? "bg-mineral-tint text-mineral"
+                            : "bg-wood/15 text-wood-dark"
+                        }`}
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        {item.witnessVerified
+                          ? lang === "ar"
+                            ? "Double-Witness ✓"
+                            : "Double-Witness ✓"
+                          : lang === "ar"
+                          ? "بانتظار التحقق المزدوج"
+                          : "Witness à valider"}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-white border border-taupe/15 text-ink-muted">
+                        E2: {item.estradiol}
+                      </span>
+                    </div>
                     <p className="text-[10.5px] text-wood-dark font-medium leading-snug">
                       {lang === "ar"
                         ? item.nextMilestoneAr
@@ -1380,25 +1726,36 @@ export function PmaModule({ snapshot, onMutate }: ModuleCommonProps) {
                     <p className="text-[10px] text-taupe-dark">
                       {item.leadDoctor} • {item.embryologist}
                     </p>
-                    {nextStage && (
+                    <div className="flex flex-col gap-1.5 pt-1">
                       <button
                         type="button"
-                        onClick={() =>
-                          onMutate(
-                            "update_pma_stage",
-                            { code: item.code, stage: nextStage },
-                            lang === "ar"
-                              ? `تم نقل ${item.code} للمرحلة التالية`
-                              : `${item.code} avancé à l'étape suivante`
-                          )
-                        }
-                        className="w-full py-2 rounded-lg bg-white hover:bg-anthracite hover:text-ivory border border-taupe/25 text-[11px] font-medium transition-colors cursor-pointer"
+                        onClick={() => onOpenPmaVault?.(item.id)}
+                        className="w-full py-2 rounded-lg bg-anthracite hover:bg-mineral text-champagne text-[11px] font-semibold transition-colors cursor-pointer"
                       >
                         {lang === "ar"
-                          ? "نقل للمرحلة التالية ←"
-                          : "Étape suivante →"}
+                          ? "فتح الخزينة الهرمونية و Cryo-Bank"
+                          : "Ouvrir Coffre PMA & Cryo-Bank"}
                       </button>
-                    )}
+                      {nextStage && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onMutate(
+                              "update_pma_stage",
+                              { code: item.code, stage: nextStage },
+                              lang === "ar"
+                                ? `تم نقل ${item.code} للمرحلة التالية`
+                                : `${item.code} avancé à l'étape suivante`
+                            )
+                          }
+                          className="w-full py-1.5 rounded-lg bg-white hover:bg-ivory-warm border border-taupe/25 text-anthracite text-[10.5px] font-medium transition-colors cursor-pointer"
+                        >
+                          {lang === "ar"
+                            ? "نقل للمرحلة التالية ←"
+                            : "Étape suivante →"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

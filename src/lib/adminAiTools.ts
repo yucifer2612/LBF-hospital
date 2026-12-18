@@ -61,6 +61,22 @@ export function buildAdminAiSystemPrompt(
         .join("\n")}`
     : `\nCONFIDENTIALITÉ PMA : Ce rôle n'a PAS accès aux dossiers PMA confidentiels. Refuse poliment toute demande sur les couples PMA.`;
 
+  const alertsSection = (scopedSnapshot.interFloorAlerts || [])
+    .filter((al) => !al.acknowledged)
+    .map((al) => `[${al.severity.toUpperCase()}] ${al.fromFloor} → ${al.toFloor}: ${al.titleFr}`)
+    .join("\n");
+
+  const devisSection =
+    roleDef.canViewFinancials || roleDef.canCreateDevis
+      ? `\nDEVIS OFFICIELS RÉCENTS (DZD) :\n${(scopedSnapshot.quotesDevis || [])
+          .slice(0, 5)
+          .map(
+            (q) =>
+              `${q.reference} | ${q.patientName} | ${q.poleFr} | ${q.totalDzd.toLocaleString("fr-FR")} DZD | statut:${q.status}`
+          )
+          .join("\n")}`
+      : "";
+
   const diagnosticSection = scopedSnapshot.diagnosticReports
     .map(
       (r) =>
@@ -92,6 +108,9 @@ ${recentBookingsSummary || "Aucun rendez-vous dans le périmètre."}
 - Chambres & Suites VIP : ${roomsSummary}
 - Rapports Diagnostic (Niveau -1) :
 ${diagnosticSection}
+- Alertes Inter-Étages actives :
+${alertsSection || "Aucune alerte active non acquittée."}
+${devisSection}
 ${pmaSection}
 
 RÈGLES D'EXÉCUTION :
