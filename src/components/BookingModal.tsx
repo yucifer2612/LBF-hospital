@@ -45,6 +45,7 @@ import {
   formatReadableDate,
   findEarliestAllowedDate,
 } from "./LbfCalendarPicker";
+import type { LiveBookingPatch } from "@/lib/conciergeActions";
 
 interface BookingModalProps {
   open: boolean;
@@ -53,6 +54,7 @@ interface BookingModalProps {
   initialDay?: DayKey;
   initialDoctorId?: string;
   initialNote?: string;
+  livePatch?: LiveBookingPatch | null;
 }
 
 const DAY_KEY_TO_JS_DAY: Record<DayKey, number> = {
@@ -139,6 +141,7 @@ export function BookingModal({
   initialDay,
   initialDoctorId,
   initialNote,
+  livePatch,
 }: BookingModalProps) {
   const { lang, t } = useLanguage();
   const specialtyList = useMemo(() => Object.values(SPECIALTIES), []);
@@ -165,6 +168,8 @@ export function BookingModal({
   const [bookingRef, setBookingRef] = useState("");
   const [copied, setCopied] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [liveSyncNotice, setLiveSyncNotice] = useState(false);
+  const lastAppliedSeqRef = React.useRef<number>(0);
 
   const availableDoctors = useMemo(
     () => getPractitionersForSpecialty(selectedSpecialty),
@@ -203,6 +208,87 @@ export function BookingModal({
       releaseScrollLock();
     };
   }, [open, initialSpecialtyId, initialDay, initialDoctorId, initialNote]);
+
+  // Apply real-time voice/AI co-pilot updates smoothly while the user watches
+  useEffect(() => {
+    if (!open || !livePatch || livePatch.seq === lastAppliedSeqRef.current) {
+      return;
+    }
+    lastAppliedSeqRef.current = livePatch.seq;
+
+    const nextSpec = livePatch.specialtyId || selectedSpecialty;
+    if (livePatch.specialtyId) {
+      setSelectedSpecialty(livePatch.specialtyId);
+      const docs = getPractitionersForSpecialty(livePatch.specialtyId);
+      if (livePatch.doctorId && docs.some((d) => d.id === livePatch.doctorId)) {
+        setSelectedDoctorId(livePatch.doctorId);
+      } else if (!docs.some((d) => d.id === selectedDoctorId)) {
+        setSelectedDoctorId("any");
+      }
+      const nextAllowed = getAllowedWeekdaysForSpecialty(livePatch.specialtyId);
+      if (livePatch.day) {
+        setDate(getNextDateForDay(livePatch.day, nextAllowed));
+      } else if (livePatch.specialtyId === "hematologie") {
+        setDate(getNextDateForDay("jeudi", [4]));
+      } else {
+        setDate(getNextDateForDay(undefined, nextAllowed));
+      }
+    } else {
+      if (livePatch.doctorId) {
+        setSelectedDoctorId(livePatch.doctorId);
+      }
+      if (livePatch.day) {
+        setDate(
+          getNextDateForDay(
+            livePatch.day,
+            getAllowedWeekdaysForSpecialty(nextSpec)
+          )
+        );
+      }
+    }
+
+    if (livePatch.period) {
+      setPeriod(livePatch.period);
+      if (!livePatch.specificSlot) {
+        setSpecificSlot(
+          livePatch.period === "afternoon"
+            ? "14:00"
+            : nextSpec === "hematologie"
+            ? "08:30"
+            : "09:00"
+        );
+      }
+    }
+    if (livePatch.specificSlot) {
+      setSpecificSlot(livePatch.specificSlot);
+    }
+    if (typeof livePatch.patientName === "string") {
+      setFullName(livePatch.patientName);
+    }
+    if (typeof livePatch.patientPhone === "string") {
+      setPhone(livePatch.patientPhone);
+    }
+    if (typeof livePatch.notes === "string") {
+      setNotes(livePatch.notes);
+    }
+    if (typeof livePatch.urgent === "boolean") {
+      setUrgent(livePatch.urgent);
+    }
+
+    setValidationError(null);
+
+    if (livePatch.confirmNow) {
+      setBookingRef(livePatch.reference || generateReference());
+      setStep(4);
+    } else if (livePatch.targetStep) {
+      setStep(livePatch.targetStep);
+    }
+
+    setLiveSyncNotice(true);
+    const timer = window.setTimeout(() => setLiveSyncNotice(false), 2600);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, livePatch]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -435,14 +521,34 @@ export function BookingModal({
                 </h2>
               </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                className="relative z-10 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-ivory flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={lang === "ar" ? "إغلاق" : "Fermer"}
-              >
-                <X className="w-4 h-4" strokeWidth={1.5} />
-              </button>
+              <div className="relative z-10 flex items-center gap-2.5">
+                <AnimatePresence>
+                  {liveSyncNotice && (
+                    <motion.span
+                      initial={{ opacity: 0, scale: 0.92, y: -4 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.92 }}
+                      className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-mineral/35 border border-[#7AB3B8]/45 text-[11px] font-medium text-champagne"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#7AB3B8] animate-pulse" />
+                      <span>
+                        {lang === "ar"
+                          ? "تحديث مباشر • مساعد LBF"
+                          : "LBF Care • Mis à jour"}
+                      </span>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-ivory flex items-center justify-center cursor-pointer transition-colors"
+                  aria-label={lang === "ar" ? "إغلاق" : "Fermer"}
+                >
+                  <X className="w-4 h-4" strokeWidth={1.5} />
+                </button>
+              </div>
             </div>
 
             {/* Interactive Stepper + Animated Progress Hairline */}

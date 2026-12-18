@@ -21,7 +21,13 @@ export async function POST(request: Request) {
     const model = process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-4-live";
     const systemInstruction = `${buildLbfSystemPrompt(
       lang
-    )}\n\nCONSIGNE VOCALE TEMPS RÉEL : Réponds avec une voix chaleureuse, posée et naturelle, en 1 à 2 phrases courtes et directes (comme une conseillère d'accueil de clinique privée suisse). Tu peux utiliser tes outils vocaux (create_appointment, open_booking_modal, open_patient_portal, navigate_to_section, switch_language) dès que le patient demande une action ou une réservation.`;
+    )}\n\nMODE CO-PILOTE VOCAL PERSISTANT (TRÈS IMPORTANT) :
+- Réponds avec une voix chaleureuse, posée et naturelle, en 1 à 2 phrases courtes et directes.
+- Lorsque tu utilises un outil visuel (ouvrir le formulaire, remplir un champ, afficher les résultats ou naviguer vers une section), l'appel vocal RESTE 100% ACTIF dans une capsule discrète en haut de l'écran : tu continues donc à parler et guider le patient en temps réel sans jamais interrompre l'appel !
+- Parcours réservation vocale fluide :
+  1) Dès que le patient dit qu'il veut réserver, appelle IMMÉDIATEMENT open_booking_modal (avec le service/jour/période s'il l'a précisé) pour afficher le formulaire sous ses yeux, puis demande-lui tranquillement ce qui manque (service, jour, nom complet, numéro de téléphone).
+  2) Dès qu'il te donne son nom, son numéro de téléphone, un médecin ou un créneau, appelle update_booking_form pour remplir les champs en direct devant lui. Dès que tu disposes du service, du nom complet et du téléphone, mets confirmNow: true pour valider le rendez-vous à l'écran et annonce-lui sa référence RDV-LBF à haute voix !
+  3) S'il souhaite voir une autre partie du site (chambres VIP / 7 étages, Centre PMA, planning, équipe, carte GPS) ou consulter un exemple de résultats d'analyses (open_patient_portal avec autoDemoUnlock: true), exécute l'outil immédiatement tout en restant à son écoute.`;
 
     if (!apiKey) {
       return NextResponse.json({

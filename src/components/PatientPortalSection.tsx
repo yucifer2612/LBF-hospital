@@ -300,13 +300,28 @@ function ReportPreviewModal({
   );
 }
 
-function PatientPortalInteractiveCard({ idPrefix }: { idPrefix: string }) {
+function PatientPortalInteractiveCard({
+  idPrefix,
+  autoDemoUnlock = false,
+}: {
+  idPrefix: string;
+  autoDemoUnlock?: boolean;
+}) {
   const { lang, t } = useLanguage();
   const [patientCode, setPatientCode] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewReport, setPreviewReport] = useState<ReportType | null>(null);
+
+  useEffect(() => {
+    if (autoDemoUnlock) {
+      setPatientCode(DEMO_PATIENT_ACCESS.code);
+      setBirthDate(DEMO_PATIENT_ACCESS.birthDate);
+      setErrorMsg(null);
+      setUnlocked(true);
+    }
+  }, [autoDemoUnlock]);
 
   const handleFillDemo = () => {
     setPatientCode(DEMO_PATIENT_ACCESS.code);
@@ -625,9 +640,11 @@ export function PatientPortalSection() {
 export function PatientPortalModal({
   open,
   onClose,
+  autoDemoUnlock = false,
 }: {
   open: boolean;
   onClose: () => void;
+  autoDemoUnlock?: boolean;
 }) {
   const { lang } = useLanguage();
 
@@ -690,7 +707,10 @@ export function PatientPortalModal({
               </button>
             </div>
             <div className="p-3 sm:p-4 rounded-b-2xl bg-anthracite">
-              <PatientPortalInteractiveCard idPrefix="portal-modal" />
+              <PatientPortalInteractiveCard
+                idPrefix="portal-modal"
+                autoDemoUnlock={autoDemoUnlock}
+              />
             </div>
           </motion.div>
         </div>

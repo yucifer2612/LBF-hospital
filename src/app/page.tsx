@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 import { Header } from "@/components/Header";
 import { HeroSection } from "@/components/HeroSection";
@@ -24,13 +24,18 @@ import { FloatingConcierge } from "@/components/FloatingConcierge";
 import { AiConciergeWidget } from "@/components/AiConciergeWidget";
 import { SpotlightSearchModal } from "@/components/SpotlightSearchModal";
 import type { DayKey, SpecialtyId } from "@/data/hospitalData";
+import type { LiveBookingPatch } from "@/lib/conciergeActions";
 
 export default function HomePage() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [portalModalOpen, setPortalModalOpen] = useState(false);
+  const [portalAutoDemo, setPortalAutoDemo] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiInitialTab, setAiInitialTab] = useState<"chat" | "voice">("chat");
+  const [liveBookingPatch, setLiveBookingPatch] =
+    useState<LiveBookingPatch | null>(null);
+  const patchSeqRef = useRef(0);
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
@@ -59,6 +64,7 @@ export default function HomePage() {
       doctorId?: string,
       note?: string
     ) => {
+      setPortalModalOpen(false);
       setBookingSpecialty(specialtyId);
       setBookingDay(day);
       setBookingDoctorId(doctorId);
@@ -68,8 +74,30 @@ export default function HomePage() {
     []
   );
 
-  const openPortalModal = useCallback(() => {
+  // Live co-pilot hook: opens or updates BookingModal in real time without resetting progress
+  const applyLiveBookingPatch = useCallback(
+    (patch: Omit<LiveBookingPatch, "seq">) => {
+      patchSeqRef.current += 1;
+      setPortalModalOpen(false);
+      setBookingOpen(true);
+      setLiveBookingPatch({
+        ...patch,
+        seq: patchSeqRef.current,
+      });
+    },
+    []
+  );
+
+  const openPortalModal = useCallback((autoDemo = false) => {
+    setBookingOpen(false);
+    setPortalAutoDemo(autoDemo);
     setPortalModalOpen(true);
+  }, []);
+
+  const closeActiveModals = useCallback(() => {
+    setBookingOpen(false);
+    setPortalModalOpen(false);
+    setSearchOpen(false);
   }, []);
 
   const openAiConcierge = useCallback((tab: "chat" | "voice" = "chat") => {
@@ -83,14 +111,14 @@ export default function HomePage() {
 
       <Header
         onOpenBooking={() => openBooking()}
-        onOpenPortal={openPortalModal}
+        onOpenPortal={() => openPortalModal(false)}
         onOpenSearch={() => setSearchOpen(true)}
       />
 
       <main id="main-content" className="flex-1">
         <HeroSection
           onOpenBooking={() => openBooking()}
-          onOpenPortal={openPortalModal}
+          onOpenPortal={() => openPortalModal(false)}
           onOpenAi={openAiConcierge}
         />
 
@@ -149,12 +177,20 @@ export default function HomePage() {
         open={aiOpen}
         initialTab={aiInitialTab}
         onClose={() => setAiOpen(false)}
+        onExpand={() => {
+          setAiInitialTab("voice");
+          setAiOpen(true);
+        }}
         onBookWithDoctor={(specId, day, docId, note) =>
           openBooking(specId, day, docId, note)
         }
-        onOpenPortal={openPortalModal}
+        onLiveBookingPatch={applyLiveBookingPatch}
+        onOpenPortal={(autoDemo) => openPortalModal(Boolean(autoDemo))}
+        onCloseActiveModals={closeActiveModals}
         onNavigateSection={(sectionId) => {
           setAiOpen(false);
+          setBookingOpen(false);
+          setPortalModalOpen(false);
           window.setTimeout(() => {
             const el = document.getElementById(sectionId);
             if (el) {
@@ -171,11 +207,16 @@ export default function HomePage() {
         initialDay={bookingDay}
         initialDoctorId={bookingDoctorId}
         initialNote={bookingNote}
+        livePatch={liveBookingPatch}
       />
 
       <PatientPortalModal
         open={portalModalOpen}
-        onClose={() => setPortalModalOpen(false)}
+        onClose={() => {
+          setPortalModalOpen(false);
+          setPortalAutoDemo(false);
+        }}
+        autoDemoUnlock={portalAutoDemo}
       />
 
       <SpotlightSearchModal

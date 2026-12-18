@@ -23,10 +23,13 @@ import {
   ArrowUpRight,
   Copy,
   Check,
+  Minimize2,
+  Maximize2,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   HOSPITAL_INFO,
+  SPECIALTIES,
   type DayKey,
   type SpecialtyId,
 } from "@/data/hospitalData";
@@ -36,6 +39,7 @@ import {
   type LiveToolCall,
 } from "@/lib/geminiLiveClient";
 import {
+  SECTION_LABELS,
   buildConfirmedBooking,
   downloadBookingIcs,
   normalizeDayKey,
@@ -45,9 +49,10 @@ import {
   type ConciergeClientAction,
   type ConciergeSectionId,
   type ConfirmedAiBooking,
+  type LiveBookingPatch,
 } from "@/lib/conciergeActions";
 import { LbfMonogramSvg } from "./LbfLogo";
-import { acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
+import { APPLE_EASE, acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
 
 const SAVED_BOOKINGS_KEY = "lbf-care-bookings-v1";
 
@@ -58,6 +63,20 @@ interface ChatMessage {
   actions?: ConciergeClientAction[];
   suggestedSpecialtyId?: SpecialtyId;
   suggestedDoctorId?: string;
+}
+
+interface VoiceDraftState {
+  specialtyId?: SpecialtyId;
+  doctorId?: string;
+  doctorName?: string;
+  day?: DayKey;
+  preferredDayText?: string;
+  period?: "morning" | "afternoon";
+  specificSlot?: string;
+  patientName?: string;
+  patientPhone?: string;
+  notes?: string;
+  urgent?: boolean;
 }
 
 function saveBookingLocally(booking: ConfirmedAiBooking) {
@@ -261,7 +280,9 @@ function BookingConfirmationCard({
           {lang === "ar" ? booking.specialtyAr : booking.specialtyFr}
         </p>
         {booking.doctorName && (
-          <p className={dark ? "text-champagne/90" : "text-wood-dark font-medium"}>
+          <p
+            className={dark ? "text-champagne/90" : "text-wood-dark font-medium"}
+          >
             {booking.doctorName}
           </p>
         )}
@@ -338,13 +359,16 @@ interface AiConciergeWidgetProps {
   open: boolean;
   initialTab?: "chat" | "voice";
   onClose: () => void;
+  onExpand: () => void;
   onBookWithDoctor: (
     specialtyId?: SpecialtyId,
     day?: DayKey,
     doctorId?: string,
     note?: string
   ) => void;
-  onOpenPortal: () => void;
+  onLiveBookingPatch: (patch: Omit<LiveBookingPatch, "seq">) => void;
+  onOpenPortal: (autoDemo?: boolean) => void;
+  onCloseActiveModals: () => void;
   onNavigateSection: (sectionId: ConciergeSectionId) => void;
 }
 
@@ -367,8 +391,11 @@ export function AiConciergeWidget({
   open,
   initialTab = "chat",
   onClose,
+  onExpand,
   onBookWithDoctor,
+  onLiveBookingPatch,
   onOpenPortal,
+  onCloseActiveModals,
   onNavigateSection,
 }: AiConciergeWidgetProps) {
   const { lang, isRtl, setLang } = useLanguage();
@@ -378,20 +405,27 @@ export function AiConciergeWidget({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
-  // LBF Care Voice Concierge state (Gemini 4 Live real-time full-duplex WebSocket)
+  // Persistent LBF Care Voice Co-Pilot state (stays LIVE even when drawer docks into top Dynamic Pill!)
   const liveSessionRef = useRef<GeminiLiveAudioSession | null>(null);
   const speechRecRef = useRef<SpeechRecognitionInstance | null>(null);
   const activeVoiceTurnClosedRef = useRef<boolean>(true);
+  const voiceDraftRef = useRef<VoiceDraftState>({});
   const [voiceState, setVoiceState] = useState<LiveConnectionState>("idle");
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [voiceVolume, setVoiceVolume] = useState(0);
   const [voiceStatusNote, setVoiceStatusNote] = useState<string | null>(null);
+  const [voiceActionLabel, setVoiceActionLabel] = useState<string | null>(null);
   const [voiceBooking, setVoiceBooking] = useState<ConfirmedAiBooking | null>(
     null
   );
   const [voiceTranscripts, setVoiceTranscripts] = useState<
     { id: string; role: "user" | "assistant"; text: string }[]
   >([]);
+
+  const isVoiceActive =
+    voiceState === "connecting" ||
+    voiceState === "listening" ||
+    voiceState === "speaking";
 
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -434,9 +468,14 @@ export function AiConciergeWidget({
     []
   );
 
+  // Sync requested tab ONLY on drawer open transition (never overrides manual tab switches)
+  const prevOpenRef = useRef(false);
   useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab, open]);
+    if (open && !prevOpenRef.current) {
+      setTab(isVoiceActive ? "voice" : initialTab);
+    }
+    prevOpenRef.current = open;
+  }, [initialTab, open, isVoiceActive]);
 
   useEffect(() => {
     const greeting =
@@ -483,15 +522,21 @@ export function AiConciergeWidget({
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    voiceDraftRef.current = {};
     setVoiceState("idle");
     setVoiceVolume(0);
     setVoiceMuted(false);
+    setVoiceActionLabel(null);
   }, []);
 
+  // Only clean up voice session on unmount — closing/docking drawer keeps live call ACTIVE!
   useEffect(() => {
-    if (!open) {
+    return () => {
       stopVoiceSession();
-    }
+    };
+  }, [stopVoiceSession]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && open) onClose();
     };
@@ -499,7 +544,7 @@ export function AiConciergeWidget({
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose, stopVoiceSession]);
+  }, [open, onClose]);
 
   const executeClientAction = useCallback(
     (action: ConciergeClientAction, fromAuto = false) => {
@@ -526,7 +571,7 @@ export function AiConciergeWidget({
         case "open_patient_portal":
           if (!fromAuto || action.autoExecute) {
             onClose();
-            window.setTimeout(() => onOpenPortal(), 120);
+            window.setTimeout(() => onOpenPortal(false), 120);
           }
           break;
         case "navigate_to_section":
@@ -541,71 +586,200 @@ export function AiConciergeWidget({
     [onBookWithDoctor, onClose, onNavigateSection, onOpenPortal, setLang]
   );
 
-  // Execute tool calls triggered natively by voice during a live session
+  // Persistent Live Voice Co-Pilot Tool Handler:
+  // Docks drawer smoothly into the floating Dynamic Pill WITHOUT ever disconnecting voice!
   const handleVoiceToolCall = useCallback(
     (call: LiveToolCall): Record<string, unknown> => {
       const args = call.args || {};
 
-      if (call.name === "create_appointment") {
-        const specId = normalizeSpecialtyId(String(args.specialtyId || ""));
-        const patientName = String(args.patientName || "").trim();
-        const patientPhone = String(args.patientPhone || "").trim();
+      if (
+        call.name === "open_booking_modal" ||
+        call.name === "update_booking_form" ||
+        call.name === "create_appointment"
+      ) {
+        const prev = voiceDraftRef.current;
+        const specId =
+          normalizeSpecialtyId(
+            typeof args.specialtyId === "string" ? args.specialtyId : undefined
+          ) || prev.specialtyId;
+        const day =
+          normalizeDayKey(
+            typeof args.preferredDay === "string"
+              ? args.preferredDay
+              : undefined
+          ) || prev.day;
+        const preferredDayText =
+          typeof args.preferredDay === "string" && args.preferredDay.trim()
+            ? args.preferredDay.trim()
+            : prev.preferredDayText;
+        const doc =
+          typeof args.doctorName === "string" && args.doctorName.trim()
+            ? resolveDoctorMatch(args.doctorName, specId)
+            : undefined;
+        const period: "morning" | "afternoon" | undefined =
+          typeof args.timeSlot === "string" && args.timeSlot.trim()
+            ? /(after|soir|après|apres|مساء)/i.test(args.timeSlot)
+              ? "afternoon"
+              : "morning"
+            : prev.period;
+        const specificSlot =
+          typeof args.specificSlot === "string" && args.specificSlot.trim()
+            ? args.specificSlot.trim()
+            : prev.specificSlot;
+        const patientName =
+          typeof args.patientName === "string" && args.patientName.trim()
+            ? args.patientName.trim()
+            : prev.patientName;
+        const patientPhone =
+          typeof args.patientPhone === "string" && args.patientPhone.trim()
+            ? args.patientPhone.trim()
+            : prev.patientPhone;
+        const notes =
+          typeof args.notes === "string" && args.notes.trim()
+            ? args.notes.trim()
+            : prev.notes;
+        const urgent =
+          typeof args.isUrgent === "boolean" ? args.isUrgent : prev.urgent;
 
-        if (!specId || !patientName || !patientPhone) {
+        const merged: VoiceDraftState = {
+          specialtyId: specId,
+          doctorId: doc?.id || prev.doctorId,
+          doctorName: doc?.name || prev.doctorName,
+          day,
+          preferredDayText,
+          period,
+          specificSlot,
+          patientName,
+          patientPhone,
+          notes,
+          urgent,
+        };
+        voiceDraftRef.current = merged;
+
+        const hasCoreDetails = Boolean(
+          merged.specialtyId && merged.patientName && merged.patientPhone
+        );
+        const shouldConfirm =
+          hasCoreDetails &&
+          (call.name === "create_appointment" || Boolean(args.confirmNow));
+
+        // Minimize drawer into the Dynamic Voice Pill so the patient watches the modal live!
+        onClose();
+
+        if (shouldConfirm) {
+          const booking = buildConfirmedBooking({
+            specialtyId: merged.specialtyId,
+            doctorName: merged.doctorName,
+            preferredDay: merged.preferredDayText || merged.day,
+            timeSlot: merged.period || "morning",
+            patientName: merged.patientName,
+            patientPhone: merged.patientPhone,
+            notes: merged.notes,
+            isUrgent: merged.urgent,
+          });
+          saveBookingLocally(booking);
+          setVoiceBooking(booking);
+          setVoiceActionLabel(
+            lang === "ar"
+              ? `تم تأكيد الحجز • ${booking.reference}`
+              : `RDV confirmé • ${booking.reference}`
+          );
+
+          window.setTimeout(() => {
+            onLiveBookingPatch({
+              specialtyId: merged.specialtyId,
+              doctorId: merged.doctorId,
+              day: merged.day,
+              period: merged.period || "morning",
+              specificSlot: merged.specificSlot,
+              patientName: merged.patientName,
+              patientPhone: merged.patientPhone,
+              notes: merged.notes,
+              urgent: merged.urgent,
+              targetStep: 4,
+              confirmNow: true,
+              reference: booking.reference,
+            });
+          }, 90);
+
           return {
-            ok: false,
-            error: "Please ask the patient for specialty, full name, and phone number.",
+            ok: true,
+            confirmed: true,
+            reference: booking.reference,
+            specialty: booking.specialtyFr,
+            patientName: booking.patientName,
+            voiceCallStillLive: true,
+            instruction: `Booking confirmed on screen under reference ${booking.reference}. Announce the reference warmly and remind them they can tap WhatsApp or Calendar right on screen.`,
           };
         }
 
-        const booking = buildConfirmedBooking({
-          specialtyId: specId,
-          doctorName:
-            typeof args.doctorName === "string" ? args.doctorName : undefined,
-          preferredDay:
-            typeof args.preferredDay === "string"
-              ? args.preferredDay
-              : undefined,
-          timeSlot:
-            typeof args.timeSlot === "string" ? args.timeSlot : undefined,
-          patientName,
-          patientPhone,
-          notes: typeof args.notes === "string" ? args.notes : undefined,
-        });
-        saveBookingLocally(booking);
-        setVoiceBooking(booking);
+        // Smart step progression so the patient sees the exact fields being filled
+        const targetStep: 1 | 2 | 3 =
+          merged.patientName || merged.patientPhone || (merged.specialtyId && (merged.day || merged.period))
+            ? 3
+            : merged.specialtyId
+            ? 2
+            : 1;
+
+        const specLabel = merged.specialtyId
+          ? lang === "ar"
+            ? SPECIALTIES[merged.specialtyId].name.ar
+            : SPECIALTIES[merged.specialtyId].name.fr
+          : lang === "ar"
+          ? "نموذج الحجز مفتوح"
+          : "Formulaire ouvert";
+
+        setVoiceActionLabel(specLabel);
+
+        window.setTimeout(() => {
+          onLiveBookingPatch({
+            specialtyId: merged.specialtyId,
+            doctorId: merged.doctorId,
+            day: merged.day,
+            period: merged.period,
+            specificSlot: merged.specificSlot,
+            patientName: merged.patientName,
+            patientPhone: merged.patientPhone,
+            notes: merged.notes,
+            urgent: merged.urgent,
+            targetStep,
+          });
+        }, 90);
+
+        const missingFields = [
+          !merged.specialtyId ? "specialtyId" : null,
+          !merged.patientName ? "patientName" : null,
+          !merged.patientPhone ? "patientPhone" : null,
+        ].filter(Boolean);
 
         return {
           ok: true,
-          reference: booking.reference,
-          specialty: booking.specialtyFr,
-          preferredDay: booking.preferredDay,
-          message: `Confirmed with reference ${booking.reference}. The confirmation card is now shown on screen.`,
+          modalOpen: true,
+          currentStep: targetStep,
+          filled: merged,
+          missingFields,
+          voiceCallStillLive: true,
+          instruction:
+            missingFields.length > 0
+              ? `The booking form is open on screen and stays synced while you talk. Politely ask for: ${missingFields.join(", ")}.`
+              : "All details are filled on screen. Ask if they want to confirm now, then call update_booking_form with confirmNow=true.",
         };
       }
 
-      if (call.name === "open_booking_modal") {
-        const specId = normalizeSpecialtyId(
-          typeof args.specialtyId === "string" ? args.specialtyId : undefined
-        );
-        const day = normalizeDayKey(
-          typeof args.preferredDay === "string" ? args.preferredDay : undefined
-        );
-        const doc = resolveDoctorMatch(
-          typeof args.doctorName === "string" ? args.doctorName : undefined,
-          specId
-        );
-        stopVoiceSession();
-        onClose();
-        window.setTimeout(() => onBookWithDoctor(specId, day, doc?.id), 150);
-        return { ok: true, opened: "booking_modal", specialty: specId || "all" };
-      }
-
       if (call.name === "open_patient_portal") {
-        stopVoiceSession();
+        const autoDemo = Boolean(args.autoDemoUnlock);
         onClose();
-        window.setTimeout(() => onOpenPortal(), 150);
-        return { ok: true, opened: "patient_portal", demoCode: "LBF-2026-842" };
+        setVoiceActionLabel(
+          lang === "ar" ? "فضاء المريض مفتوح" : "Espace Patient ouvert"
+        );
+        window.setTimeout(() => onOpenPortal(autoDemo), 100);
+        return {
+          ok: true,
+          opened: "patient_portal",
+          autoDemoUnlocked: autoDemo,
+          demoCode: "LBF-2026-842",
+          voiceCallStillLive: true,
+        };
       }
 
       if (call.name === "navigate_to_section") {
@@ -613,28 +787,46 @@ export function AiConciergeWidget({
           typeof args.sectionId === "string" ? args.sectionId : undefined
         );
         if (sec) {
-          stopVoiceSession();
+          setVoiceActionLabel(
+            lang === "ar" ? SECTION_LABELS[sec].ar : SECTION_LABELS[sec].fr
+          );
           onNavigateSection(sec);
-          return { ok: true, navigatedTo: sec };
+          return {
+            ok: true,
+            navigatedTo: sec,
+            voiceCallStillLive: true,
+          };
         }
         return { ok: false, error: "section_not_found" };
+      }
+
+      if (call.name === "close_active_modal") {
+        onCloseActiveModals();
+        setVoiceActionLabel(
+          lang === "ar" ? "تم إغلاق النافذة" : "Fenêtre fermée"
+        );
+        return { ok: true, closed: true, voiceCallStillLive: true };
       }
 
       if (call.name === "switch_language") {
         const targetLang: "fr" | "ar" = args.targetLang === "ar" ? "ar" : "fr";
         setLang(targetLang);
-        return { ok: true, language: targetLang };
+        setVoiceActionLabel(
+          targetLang === "ar" ? "تم التبديل للعربية" : "Site en Français"
+        );
+        return { ok: true, language: targetLang, voiceCallStillLive: true };
       }
 
-      return { ok: true };
+      return { ok: true, voiceCallStillLive: true };
     },
     [
-      onBookWithDoctor,
+      lang,
       onClose,
+      onCloseActiveModals,
+      onLiveBookingPatch,
       onNavigateSection,
       onOpenPortal,
       setLang,
-      stopVoiceSession,
     ]
   );
 
@@ -705,7 +897,6 @@ export function AiConciergeWidget({
         },
       ]);
 
-      // Persist confirmed bookings & execute explicit immediate site actions
       for (const act of actions) {
         if (act.type === "booking_confirmed") {
           executeClientAction(act, true);
@@ -836,6 +1027,8 @@ export function AiConciergeWidget({
   const startVoiceCall = async () => {
     setVoiceStatusNote(null);
     setVoiceBooking(null);
+    setVoiceActionLabel(null);
+    voiceDraftRef.current = {};
     setVoiceState("connecting");
     activeVoiceTurnClosedRef.current = true;
 
@@ -976,588 +1169,761 @@ export function AiConciergeWidget({
     liveSessionRef.current?.setMuted(next);
   };
 
-  const isVoiceActive =
-    voiceState === "connecting" ||
-    voiceState === "listening" ||
-    voiceState === "speaking";
+  const latestCaption =
+    voiceActionLabel ||
+    (voiceTranscripts.length > 0
+      ? voiceTranscripts[voiceTranscripts.length - 1].text
+      : null);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end"
-          role="dialog"
-          aria-modal="true"
-          aria-label={
-            lang === "ar"
-              ? "المساعد الذكي والصوتي — LBF"
-              : "Concierge IA & Vocal — LBF"
-          }
-        >
+    <>
+      {/* FLOATING DYNAMIC VOICE PILL (Apple Dynamic-Island-style Co-Pilot):
+          Stays LIVE above every modal and page section so voice NEVER drops! */}
+      <AnimatePresence>
+        {!open && isVoiceActive && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-anthracite/60 backdrop-blur-xs"
-          />
-
-          <motion.aside
-            initial={{ x: isRtl ? "-100%" : "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: isRtl ? "-100%" : "100%" }}
-            transition={{ type: "spring", stiffness: 320, damping: 32 }}
-            className="relative z-10 w-full max-w-md bg-ivory text-anthracite h-full shadow-2xl border-s border-taupe/25 flex flex-col overflow-hidden"
+            initial={{ opacity: 0, y: -28, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -24, scale: 0.94 }}
+            transition={{ duration: 0.28, ease: APPLE_EASE }}
+            className="fixed top-3 inset-x-0 z-[80] flex justify-center px-3 pointer-events-none"
           >
-            {/* Header */}
-            <div className="px-5 py-4 bg-anthracite text-ivory border-b border-white/10 space-y-3.5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-white/8 border border-white/15 flex items-center justify-center">
-                    <LbfMonogramSvg className="w-5 h-5" color="#DDD0C3" />
+            <div className="pointer-events-auto flex items-center gap-2.5 sm:gap-3 ps-2.5 pe-2 py-2 rounded-full bg-anthracite/95 backdrop-blur-xl text-ivory border border-champagne/28 shadow-[0_14px_40px_rgba(14,17,22,0.48)] max-w-[min(94vw,440px)]">
+              {/* Clickable Live Status & Living Acoustic Orb -> Expands full drawer */}
+              <button
+                type="button"
+                onClick={onExpand}
+                className="flex items-center gap-2.5 min-w-0 text-start cursor-pointer group"
+                aria-label={
+                  lang === "ar"
+                    ? "توسيع المحادثة الصوتية"
+                    : "Agrandir la session vocale"
+                }
+              >
+                <span className="relative w-9 h-9 rounded-full flex items-center justify-center shrink-0">
+                  <motion.span
+                    animate={{
+                      scale: 1 + voiceVolume * 0.45,
+                      opacity: voiceMuted ? 0.15 : 0.6,
+                    }}
+                    transition={{ duration: 0.14 }}
+                    className={`absolute inset-0 rounded-full blur-sm ${
+                      voiceState === "speaking"
+                        ? "bg-wood"
+                        : "bg-mineral"
+                    }`}
+                  />
+                  <span
+                    className={`relative w-8 h-8 rounded-full flex items-center justify-center border ${
+                      voiceMuted
+                        ? "bg-red-500/20 border-red-400/50 text-red-200"
+                        : voiceState === "speaking"
+                        ? "bg-gradient-to-br from-[#AA8C70] to-wood-dark border-champagne/60 text-ivory"
+                        : "bg-gradient-to-br from-mineral to-mineral-dark border-[#7AB3B8]/60 text-ivory"
+                    }`}
+                  >
+                    {voiceState === "connecting" ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <AudioLines className="w-4 h-4" strokeWidth={1.6} />
+                    )}
                   </span>
-                  <div>
-                    <h2 className="heading-sans text-sm font-semibold text-ivory flex items-center gap-1.5">
-                      <span>
-                        {lang === "ar" ? "مساعد LBF الذكي" : "LBF Care"}
-                      </span>
-                      <Sparkles
-                        className="w-3.5 h-3.5 text-wood"
-                        strokeWidth={1.5}
-                      />
-                    </h2>
-                    <p className="text-[11px] text-champagne/88">
-                      {tab === "chat"
-                        ? lang === "ar"
-                          ? "حجز، توجيه ونتائج • متاح 24/24"
-                          : "Réservation, Orientation & Accueil • 24h/24"
-                        : lang === "ar"
-                        ? "مساعدة صوتية مباشرة • سرية"
-                        : "Assistance Vocale • Direct & Confidentiel"}
-                    </p>
+                </span>
+
+                <div className="min-w-0 pe-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold tracking-wide text-champagne">
+                      {lang === "ar" ? "مساعد LBF المباشر" : "LBF Care • Direct"}
+                    </span>
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        voiceMuted
+                          ? "bg-red-400"
+                          : voiceState === "speaking"
+                          ? "bg-wood animate-pulse"
+                          : "bg-[#7AB3B8] animate-pulse"
+                      }`}
+                    />
                   </div>
+                  <p className="text-[11px] text-ivory/80 truncate max-w-[160px] sm:max-w-[220px]">
+                    {voiceMuted
+                      ? lang === "ar"
+                        ? "الميكروفون مكتوم"
+                        : "Micro coupé"
+                      : latestCaption ||
+                        (voiceState === "speaking"
+                          ? lang === "ar"
+                            ? "يتحدث معك الآن..."
+                            : "En train de parler..."
+                          : lang === "ar"
+                          ? "أستمع إليك — تحدّث بحرية"
+                          : "À l'écoute — parlez librement")}
+                  </p>
                 </div>
+              </button>
+
+              {/* Pill Micro-Controls: Mute | Expand | Hang Up */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleVoiceMute}
+                  className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                    voiceMuted
+                      ? "bg-red-500/25 border-red-400/50 text-red-200"
+                      : "bg-white/10 border-white/15 text-ivory hover:bg-white/18"
+                  }`}
+                  aria-label={voiceMuted ? "Unmute" : "Mute"}
+                >
+                  {voiceMuted ? (
+                    <MicOff className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  ) : (
+                    <Mic className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  )}
+                </button>
 
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-ivory flex items-center justify-center cursor-pointer transition-colors"
-                  aria-label={lang === "ar" ? "إغلاق" : "Fermer"}
+                  onClick={onExpand}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-ivory flex items-center justify-center transition-colors cursor-pointer"
+                  aria-label={lang === "ar" ? "توسيع" : "Agrandir"}
                 >
-                  <X className="w-4 h-4" strokeWidth={1.5} />
+                  <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                 </button>
-              </div>
 
-              {/* Mode Switcher: Message | Direct Voice */}
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-white/8 border border-white/12 text-xs font-medium">
                 <button
                   type="button"
-                  onClick={() => {
-                    stopVoiceSession();
-                    setTab("chat");
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full transition-colors cursor-pointer ${
-                    tab === "chat"
-                      ? "bg-wood text-white"
-                      : "text-ivory/75 hover:text-ivory"
-                  }`}
+                  onClick={stopVoiceSession}
+                  className="w-8 h-8 rounded-full bg-emergency hover:bg-red-700 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  aria-label={lang === "ar" ? "إنهاء الاتصال" : "Raccrocher"}
                 >
-                  <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>
-                    {lang === "ar" ? "المحادثة الفورية" : "Message"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("voice")}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full transition-colors cursor-pointer ${
-                    tab === "voice"
-                      ? "bg-wood text-white"
-                      : "text-ivory/75 hover:text-ivory"
-                  }`}
-                >
-                  <AudioLines className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>
-                    {lang === "ar" ? "المساعد الصوتي" : "Vocal Direct"}
-                  </span>
+                  <PhoneOff className="w-3.5 h-3.5" strokeWidth={1.6} />
                 </button>
               </div>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-            {/* TAB 1: LBF Care Chat */}
-            {tab === "chat" ? (
-              <>
-                <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4">
-                  <div className="px-3.5 py-2.5 rounded-xl bg-white border border-taupe/20 text-[11px] text-ink-muted flex items-start gap-2">
-                    <ShieldCheck
-                      className="w-3.5 h-3.5 text-mineral shrink-0 mt-0.5"
-                      strokeWidth={1.5}
-                    />
-                    <span>
-                      {lang === "ar"
-                        ? "مساعد حجز وتوجيه طبي — في الحالات الاستعجالية القصوى اتصل فوراً بـ 0550 87 42 42."
-                        : "Conciergerie, orientation & rendez-vous — En cas d'urgence vitale, appelez le 0550 87 42 42."}
+      {/* FULL CONCIERGE DRAWER */}
+      <AnimatePresence>
+        {open && (
+          <div
+            className="fixed inset-0 z-50 flex justify-end"
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              lang === "ar"
+                ? "المساعد الذكي والصوتي — LBF"
+                : "Concierge IA & Vocal — LBF"
+            }
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={onClose}
+              className="fixed inset-0 bg-anthracite/60 backdrop-blur-xs"
+            />
+
+            <motion.aside
+              initial={{ x: isRtl ? "-100%" : "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: isRtl ? "-100%" : "100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="relative z-10 w-full max-w-md bg-ivory text-anthracite h-full shadow-2xl border-s border-taupe/25 flex flex-col overflow-hidden"
+            >
+              {/* Header */}
+              <div className="px-5 py-4 bg-anthracite text-ivory border-b border-white/10 space-y-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="w-10 h-10 rounded-xl bg-white/8 border border-white/15 flex items-center justify-center">
+                      <LbfMonogramSvg className="w-5 h-5" color="#DDD0C3" />
                     </span>
+                    <div>
+                      <h2 className="heading-sans text-sm font-semibold text-ivory flex items-center gap-1.5">
+                        <span>
+                          {lang === "ar" ? "مساعد LBF الذكي" : "LBF Care"}
+                        </span>
+                        <Sparkles
+                          className="w-3.5 h-3.5 text-wood"
+                          strokeWidth={1.5}
+                        />
+                      </h2>
+                      <p className="text-[11px] text-champagne/88">
+                        {tab === "chat"
+                          ? lang === "ar"
+                            ? "حجز، توجيه ونتائج • متاح 24/24"
+                            : "Réservation, Orientation & Accueil • 24h/24"
+                          : isVoiceActive
+                          ? lang === "ar"
+                            ? "الاتصال مستمر حتى عند التصفح والحجز"
+                            : "Appel actif même pendant votre navigation"
+                          : lang === "ar"
+                          ? "مساعدة صوتية مباشرة • سرية"
+                          : "Assistance Vocale • Direct & Confidentiel"}
+                      </p>
+                    </div>
                   </div>
 
-                  {messages.map((msg) => {
-                    const msgActions = msg.actions || [];
-                    const hasExplicitBookingAction = msgActions.some(
-                      (a) =>
-                        a.type === "booking_confirmed" ||
-                        a.type === "open_booking_modal"
-                    );
-
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${
-                          msg.role === "user" ? "items-end" : "items-start"
-                        }`}
+                  <div className="flex items-center gap-1.5">
+                    {isVoiceActive && (
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        title={
+                          lang === "ar"
+                            ? "تصغير مع إبقاء الاتصال"
+                            : "Réduire en gardant l'appel"
+                        }
+                        className="h-9 px-2.5 rounded-full bg-mineral/45 hover:bg-mineral/65 border border-[#7AB3B8]/40 text-ivory text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
+                        <Minimize2 className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        <span className="hidden sm:inline">
+                          {lang === "ar" ? "تصغير" : "Réduire"}
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-ivory flex items-center justify-center cursor-pointer transition-colors"
+                      aria-label={lang === "ar" ? "إغلاق" : "Fermer"}
+                    >
+                      <X className="w-4 h-4" strokeWidth={1.5} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Mode Switcher: Message | Direct Voice */}
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-white/8 border border-white/12 text-xs font-medium">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopVoiceSession();
+                      setTab("chat");
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full transition-colors cursor-pointer ${
+                      tab === "chat"
+                        ? "bg-wood text-white"
+                        : "text-ivory/75 hover:text-ivory"
+                    }`}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>
+                      {lang === "ar" ? "المحادثة الفورية" : "Message"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab("voice")}
+                    className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full transition-colors cursor-pointer ${
+                      tab === "voice"
+                        ? "bg-wood text-white"
+                        : "text-ivory/75 hover:text-ivory"
+                    }`}
+                  >
+                    <AudioLines className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>
+                      {lang === "ar" ? "المساعد الصوتي" : "Vocal Direct"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* TAB 1: LBF Care Chat */}
+              {tab === "chat" ? (
+                <>
+                  <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4">
+                    <div className="px-3.5 py-2.5 rounded-xl bg-white border border-taupe/20 text-[11px] text-ink-muted flex items-start gap-2">
+                      <ShieldCheck
+                        className="w-3.5 h-3.5 text-mineral shrink-0 mt-0.5"
+                        strokeWidth={1.5}
+                      />
+                      <span>
+                        {lang === "ar"
+                          ? "مساعد حجز وتوجيه طبي — في الحالات الاستعجالية القصوى اتصل فوراً بـ 0550 87 42 42."
+                          : "Conciergerie, orientation & rendez-vous — En cas d'urgence vitale, appelez le 0550 87 42 42."}
+                      </span>
+                    </div>
+
+                    {messages.map((msg) => {
+                      const msgActions = msg.actions || [];
+                      const hasExplicitBookingAction = msgActions.some(
+                        (a) =>
+                          a.type === "booking_confirmed" ||
+                          a.type === "open_booking_modal"
+                      );
+
+                      return (
                         <div
-                          className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
-                            msg.role === "user"
-                              ? "bg-anthracite text-ivory rounded-be-sm"
-                              : "bg-white text-anthracite border border-taupe/20 rounded-bs-sm shadow-[0_2px_10px_rgba(27,31,38,0.03)]"
+                          key={msg.id}
+                          className={`flex flex-col ${
+                            msg.role === "user" ? "items-end" : "items-start"
                           }`}
                         >
-                          <FormattedChatContent
-                            content={msg.content}
-                            isUser={msg.role === "user"}
-                          />
-                        </div>
+                          <div
+                            className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
+                              msg.role === "user"
+                                ? "bg-anthracite text-ivory rounded-be-sm"
+                                : "bg-white text-anthracite border border-taupe/20 rounded-bs-sm shadow-[0_2px_10px_rgba(27,31,38,0.03)]"
+                            }`}
+                          >
+                            <FormattedChatContent
+                              content={msg.content}
+                              isUser={msg.role === "user"}
+                            />
+                          </div>
 
-                        {/* Confirmed Booking Card(s) created directly by LBF Care */}
-                        {msg.role === "assistant" &&
-                          msgActions
-                            .filter((a) => a.type === "booking_confirmed")
-                            .map((act) =>
-                              act.type === "booking_confirmed" ? (
-                                <BookingConfirmationCard
-                                  key={act.booking.reference}
-                                  booking={act.booking}
-                                  lang={lang}
-                                />
-                              ) : null
-                            )}
+                          {/* Confirmed Booking Card(s) created directly by LBF Care */}
+                          {msg.role === "assistant" &&
+                            msgActions
+                              .filter((a) => a.type === "booking_confirmed")
+                              .map((act) =>
+                                act.type === "booking_confirmed" ? (
+                                  <BookingConfirmationCard
+                                    key={act.booking.reference}
+                                    booking={act.booking}
+                                    lang={lang}
+                                  />
+                                ) : null
+                              )}
 
-                        {/* Interactive Action Pills */}
-                        {msg.role === "assistant" &&
-                          (msgActions.some(
-                            (a) =>
-                              a.type !== "booking_confirmed" &&
-                              a.type !== "switch_language"
-                          ) ||
-                            (!hasExplicitBookingAction &&
-                              msg.suggestedSpecialtyId)) && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {msgActions.map((act, idx) => {
-                                if (act.type === "open_booking_modal") {
-                                  return (
+                          {/* Interactive Action Pills */}
+                          {msg.role === "assistant" &&
+                            (msgActions.some(
+                              (a) =>
+                                a.type !== "booking_confirmed" &&
+                                a.type !== "switch_language"
+                            ) ||
+                              (!hasExplicitBookingAction &&
+                                msg.suggestedSpecialtyId)) && (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {msgActions.map((act, idx) => {
+                                  if (act.type === "open_booking_modal") {
+                                    return (
+                                      <button
+                                        key={`act-${idx}`}
+                                        type="button"
+                                        onClick={() => executeClientAction(act)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood text-white hover:bg-wood-dark text-[11px] font-medium transition-colors cursor-pointer"
+                                      >
+                                        <Calendar
+                                          className="w-3.5 h-3.5"
+                                          strokeWidth={1.6}
+                                        />
+                                        <span>
+                                          {lang === "ar"
+                                            ? act.labelAr
+                                            : act.labelFr}
+                                        </span>
+                                      </button>
+                                    );
+                                  }
+                                  if (act.type === "open_patient_portal") {
+                                    return (
+                                      <button
+                                        key={`act-${idx}`}
+                                        type="button"
+                                        onClick={() => executeClientAction(act)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-mineral text-white hover:bg-mineral-dark text-[11px] font-medium transition-colors cursor-pointer"
+                                      >
+                                        <FileCheck2
+                                          className="w-3.5 h-3.5"
+                                          strokeWidth={1.6}
+                                        />
+                                        <span>
+                                          {lang === "ar"
+                                            ? act.labelAr
+                                            : act.labelFr}
+                                        </span>
+                                      </button>
+                                    );
+                                  }
+                                  if (act.type === "navigate_to_section") {
+                                    return (
+                                      <button
+                                        key={`act-${idx}`}
+                                        type="button"
+                                        onClick={() => executeClientAction(act)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory text-anthracite border border-taupe/25 text-[11px] font-medium transition-colors cursor-pointer"
+                                      >
+                                        <ArrowUpRight
+                                          className="w-3.5 h-3.5"
+                                          strokeWidth={1.6}
+                                        />
+                                        <span>
+                                          {lang === "ar"
+                                            ? act.labelAr
+                                            : act.labelFr}
+                                        </span>
+                                      </button>
+                                    );
+                                  }
+                                  if (act.type === "quick_contact") {
+                                    const isExternal =
+                                      act.channel === "maps" ||
+                                      act.channel === "whatsapp";
+                                    return (
+                                      <a
+                                        key={`act-${idx}`}
+                                        href={act.href}
+                                        target={
+                                          isExternal ? "_blank" : undefined
+                                        }
+                                        rel={
+                                          isExternal
+                                            ? "noopener noreferrer"
+                                            : undefined
+                                        }
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
+                                          act.channel === "whatsapp"
+                                            ? "bg-mineral text-white hover:bg-mineral-dark"
+                                            : act.channel === "call_mobile"
+                                            ? "bg-anthracite text-ivory hover:bg-anthracite-soft"
+                                            : "bg-white text-anthracite border border-taupe/25 hover:border-wood"
+                                        }`}
+                                      >
+                                        {act.channel === "maps" ? (
+                                          <MapPin
+                                            className="w-3.5 h-3.5"
+                                            strokeWidth={1.6}
+                                          />
+                                        ) : act.channel === "whatsapp" ? (
+                                          <MessageCircle
+                                            className="w-3.5 h-3.5"
+                                            strokeWidth={1.6}
+                                          />
+                                        ) : (
+                                          <Phone
+                                            className="w-3 h-3"
+                                            strokeWidth={1.6}
+                                          />
+                                        )}
+                                        <span>
+                                          {lang === "ar"
+                                            ? act.labelAr
+                                            : act.labelFr}
+                                        </span>
+                                      </a>
+                                    );
+                                  }
+                                  return null;
+                                })}
+
+                                {!hasExplicitBookingAction &&
+                                  msg.suggestedSpecialtyId && (
                                     <button
-                                      key={`act-${idx}`}
                                       type="button"
-                                      onClick={() => executeClientAction(act)}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood text-white hover:bg-wood-dark text-[11px] font-medium transition-colors cursor-pointer"
+                                      onClick={() => {
+                                        onClose();
+                                        onBookWithDoctor(
+                                          msg.suggestedSpecialtyId!,
+                                          undefined,
+                                          msg.suggestedDoctorId
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood/15 hover:bg-wood text-wood-dark hover:text-white border border-wood/30 text-[11px] font-medium transition-colors cursor-pointer"
                                     >
                                       <Calendar
-                                        className="w-3.5 h-3.5"
-                                        strokeWidth={1.6}
+                                        className="w-3 h-3"
+                                        strokeWidth={1.5}
                                       />
                                       <span>
                                         {lang === "ar"
-                                          ? act.labelAr
-                                          : act.labelFr}
+                                          ? "حجز موعد في هذا القسم"
+                                          : "Réserver dans ce service"}
                                       </span>
                                     </button>
-                                  );
-                                }
-                                if (act.type === "open_patient_portal") {
-                                  return (
-                                    <button
-                                      key={`act-${idx}`}
-                                      type="button"
-                                      onClick={() => executeClientAction(act)}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-mineral text-white hover:bg-mineral-dark text-[11px] font-medium transition-colors cursor-pointer"
-                                    >
-                                      <FileCheck2
-                                        className="w-3.5 h-3.5"
-                                        strokeWidth={1.6}
-                                      />
-                                      <span>
-                                        {lang === "ar"
-                                          ? act.labelAr
-                                          : act.labelFr}
-                                      </span>
-                                    </button>
-                                  );
-                                }
-                                if (act.type === "navigate_to_section") {
-                                  return (
-                                    <button
-                                      key={`act-${idx}`}
-                                      type="button"
-                                      onClick={() => executeClientAction(act)}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory text-anthracite border border-taupe/25 text-[11px] font-medium transition-colors cursor-pointer"
-                                    >
-                                      <ArrowUpRight
-                                        className="w-3.5 h-3.5"
-                                        strokeWidth={1.6}
-                                      />
-                                      <span>
-                                        {lang === "ar"
-                                          ? act.labelAr
-                                          : act.labelFr}
-                                      </span>
-                                    </button>
-                                  );
-                                }
-                                if (act.type === "quick_contact") {
-                                  const isExternal =
-                                    act.channel === "maps" ||
-                                    act.channel === "whatsapp";
-                                  return (
-                                    <a
-                                      key={`act-${idx}`}
-                                      href={act.href}
-                                      target={isExternal ? "_blank" : undefined}
-                                      rel={
-                                        isExternal
-                                          ? "noopener noreferrer"
-                                          : undefined
-                                      }
-                                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
-                                        act.channel === "whatsapp"
-                                          ? "bg-mineral text-white hover:bg-mineral-dark"
-                                          : act.channel === "call_mobile"
-                                          ? "bg-anthracite text-ivory hover:bg-anthracite-soft"
-                                          : "bg-white text-anthracite border border-taupe/25 hover:border-wood"
-                                      }`}
-                                    >
-                                      {act.channel === "maps" ? (
-                                        <MapPin
-                                          className="w-3.5 h-3.5"
-                                          strokeWidth={1.6}
-                                        />
-                                      ) : act.channel === "whatsapp" ? (
-                                        <MessageCircle
-                                          className="w-3.5 h-3.5"
-                                          strokeWidth={1.6}
-                                        />
-                                      ) : (
-                                        <Phone
-                                          className="w-3 h-3"
-                                          strokeWidth={1.6}
-                                        />
-                                      )}
-                                      <span>
-                                        {lang === "ar"
-                                          ? act.labelAr
-                                          : act.labelFr}
-                                      </span>
-                                    </a>
-                                  );
-                                }
-                                return null;
-                              })}
+                                  )}
 
-                              {!hasExplicitBookingAction &&
-                                msg.suggestedSpecialtyId && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      onClose();
-                                      onBookWithDoctor(
-                                        msg.suggestedSpecialtyId!,
-                                        undefined,
-                                        msg.suggestedDoctorId
-                                      );
-                                    }}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-wood/15 hover:bg-wood text-wood-dark hover:text-white border border-wood/30 text-[11px] font-medium transition-colors cursor-pointer"
+                                {msg.suggestedSpecialtyId === "urgences" && (
+                                  <a
+                                    href={HOSPITAL_INFO.phoneMobileHref}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emergency text-white text-[11px] font-medium"
+                                    dir="ltr"
                                   >
-                                    <Calendar
+                                    <Phone
                                       className="w-3 h-3"
                                       strokeWidth={1.5}
                                     />
                                     <span>
-                                      {lang === "ar"
-                                        ? "حجز موعد في هذا القسم"
-                                        : "Réserver dans ce service"}
+                                      {HOSPITAL_INFO.phoneMobileDisplay}
                                     </span>
-                                  </button>
+                                  </a>
                                 )}
-
-                              {msg.suggestedSpecialtyId === "urgences" && (
-                                <a
-                                  href={HOSPITAL_INFO.phoneMobileHref}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emergency text-white text-[11px] font-medium"
-                                  dir="ltr"
-                                >
-                                  <Phone className="w-3 h-3" strokeWidth={1.5} />
-                                  <span>{HOSPITAL_INFO.phoneMobileDisplay}</span>
-                                </a>
-                              )}
-                            </div>
-                          )}
-                      </div>
-                    );
-                  })}
-
-                  {loading && (
-                    <div className="flex items-center gap-2 text-xs text-taupe-dark px-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-wood-dark" />
-                      <span>
-                        {lang === "ar"
-                          ? "جاري التنفيذ والإجابة..."
-                          : "Traitement en cours..."}
-                      </span>
-                    </div>
-                  )}
-
-                  {messages.length <= 2 && !loading && (
-                    <div className="pt-2 space-y-2">
-                      <p className="text-[11px] font-medium text-taupe-dark">
-                        {lang === "ar"
-                          ? "طلبات سريعة :"
-                          : "Actions rapides :"}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {quickPrompts.map((prompt) => (
-                          <button
-                            key={prompt}
-                            type="button"
-                            onClick={() => sendChatMessage(prompt)}
-                            className="px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory border border-taupe/25 text-xs text-anthracite transition-colors cursor-pointer text-start"
-                          >
-                            {prompt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div ref={scrollEndRef} />
-                </div>
-
-                {/* Chat Composer */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    sendChatMessage(input);
-                  }}
-                  className="p-4 bg-white border-t border-taupe/20 flex items-center gap-2"
-                >
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder={
-                      lang === "ar"
-                        ? "اطلب حجزاً أو اسأل بأي لغة..."
-                        : "Demandez un rendez-vous ou posez une question..."
-                    }
-                    className="flex-1 px-4 py-2.5 rounded-full bg-ivory border border-taupe/25 text-xs sm:text-sm text-anthracite placeholder:text-taupe focus:border-wood outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={loading || !input.trim()}
-                    className="w-10 h-10 rounded-full bg-anthracite hover:bg-anthracite-soft disabled:opacity-40 text-ivory flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                    aria-label={lang === "ar" ? "إرسال" : "Envoyer"}
-                  >
-                    <Send
-                      className="w-4 h-4 rtl:-scale-x-100"
-                      strokeWidth={1.5}
-                    />
-                  </button>
-                </form>
-              </>
-            ) : (
-              /* TAB 2: LBF Care Voice Concierge */
-              <div className="flex-1 bg-anthracite text-ivory flex flex-col justify-between p-6 overflow-y-auto">
-                <div className="text-center space-y-2 pt-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/8 border border-white/14 text-[11px] font-medium text-champagne">
-                    <AudioLines
-                      className="w-3.5 h-3.5 text-wood"
-                      strokeWidth={1.5}
-                    />
-                    <span>
-                      {lang === "ar"
-                        ? "مساعد LBF الصوتي • مباشر"
-                        : "LBF Care • Assistance Vocale"}
-                    </span>
-                  </span>
-                  <h3 className="editorial-serif text-2xl sm:text-3xl text-ivory">
-                    {lang === "ar"
-                      ? "تحدّث مباشرة مع استقبال LBF"
-                      : "Parlez en direct avec LBF"}
-                  </h3>
-                  <p className="text-xs text-ivory/70 max-w-xs mx-auto leading-relaxed">
-                    {lang === "ar"
-                      ? "اطلب حجز موعد، فتح نتائج التحاليل، أو اسأل بصوتك عن الأطباء والخدمات بالعربية أو الفرنسية."
-                      : "Réservez à la voix, ouvrez vos résultats ou posez vos questions sur nos médecins et le Centre PMA."}
-                  </p>
-                </div>
-
-                {/* Living Dual-Aura Acoustic Orb */}
-                <div className="my-5 flex flex-col items-center justify-center gap-4">
-                  <div className="relative flex items-center justify-center w-44 h-44">
-                    <motion.div
-                      animate={{
-                        scale: isVoiceActive ? 1 + voiceVolume * 0.42 : 1,
-                        opacity: isVoiceActive ? 0.52 : 0.2,
-                      }}
-                      transition={{ duration: 0.14 }}
-                      className={`absolute inset-0 rounded-full blur-xl transition-colors duration-500 ${
-                        voiceState === "listening"
-                          ? "bg-gradient-to-tr from-mineral/80 via-[#4B7E84]/45 to-taupe/30"
-                          : voiceState === "speaking"
-                          ? "bg-gradient-to-tr from-wood/65 via-champagne/45 to-taupe/35"
-                          : "bg-gradient-to-tr from-mineral/45 via-wood/35 to-champagne/25"
-                      }`}
-                    />
-                    <motion.div
-                      animate={{
-                        scale: isVoiceActive ? 1 + voiceVolume * 0.2 : 1,
-                      }}
-                      transition={{ duration: 0.14 }}
-                      className={`relative w-32 h-32 rounded-full border flex flex-col items-center justify-center gap-1.5 transition-all duration-300 ${
-                        voiceState === "speaking"
-                          ? "bg-gradient-to-br from-[#AA8C70] to-wood-dark border-champagne/60 shadow-[0_0_45px_rgba(156,126,99,0.36)]"
-                          : voiceState === "listening"
-                          ? "bg-gradient-to-br from-mineral to-mineral-dark border-[#7AB3B8]/60 shadow-[0_0_45px_rgba(45,76,80,0.48)]"
-                          : "bg-anthracite-soft border-white/15 shadow-[0_0_32px_rgba(27,31,38,0.38)]"
-                      }`}
-                    >
-                      {voiceState === "connecting" ? (
-                        <Loader2 className="w-8 h-8 text-wood animate-spin" />
-                      ) : (
-                        <Mic
-                          className={`w-8 h-8 ${
-                            voiceMuted
-                              ? "text-red-300"
-                              : isVoiceActive
-                              ? "text-ivory"
-                              : "text-champagne"
-                          }`}
-                          strokeWidth={1.5}
-                        />
-                      )}
-                      <span className="text-[11px] font-medium text-ivory/90">
-                        {voiceState === "idle"
-                          ? lang === "ar"
-                            ? "جاهز"
-                            : "Prêt"
-                          : voiceState === "connecting"
-                          ? lang === "ar"
-                            ? "اتصال..."
-                            : "Connexion..."
-                          : voiceState === "listening"
-                          ? lang === "ar"
-                            ? "أستمع إليك..."
-                            : "À l'écoute..."
-                          : voiceState === "speaking"
-                          ? lang === "ar"
-                            ? "يتحدث..."
-                            : "En train de parler..."
-                          : lang === "ar"
-                          ? "تنبيه"
-                          : "Attention"}
-                      </span>
-                    </motion.div>
-                  </div>
-
-                  {voiceStatusNote && (
-                    <p className="text-[11px] text-center text-champagne/88 bg-white/6 border border-white/10 rounded-xl px-3.5 py-2 max-w-xs leading-relaxed">
-                      {voiceStatusNote}
-                    </p>
-                  )}
-
-                  {voiceBooking && (
-                    <BookingConfirmationCard
-                      booking={voiceBooking}
-                      lang={lang}
-                      dark
-                    />
-                  )}
-
-                  {/* Live Transcripts Box */}
-                  {voiceTranscripts.length > 0 && (
-                    <div className="w-full max-h-36 overflow-y-auto space-y-2 px-1">
-                      {voiceTranscripts.map((tr) => (
-                        <div
-                          key={tr.id}
-                          className={`text-xs px-3 py-2 rounded-xl ${
-                            tr.role === "user"
-                              ? "bg-white/10 text-ivory ms-6"
-                              : "bg-wood/20 border border-wood/30 text-ivory me-6"
-                          }`}
-                        >
-                          {tr.text}
+                              </div>
+                            )}
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                      );
+                    })}
 
-                {/* Voice Action Controls */}
-                <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-center gap-3">
-                    {!isVoiceActive ? (
-                      <button
-                        type="button"
-                        onClick={startVoiceCall}
-                        className="btn-lbf-gold inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-medium cursor-pointer"
-                      >
-                        <Mic className="w-4 h-4" strokeWidth={1.5} />
+                    {loading && (
+                      <div className="flex items-center gap-2 text-xs text-taupe-dark px-2">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-wood-dark" />
                         <span>
                           {lang === "ar"
-                            ? "بدء المحادثة الصوتية"
-                            : "Démarrer la session vocale"}
+                            ? "جاري التنفيذ والإجابة..."
+                            : "Traitement en cours..."}
                         </span>
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={toggleVoiceMute}
-                          className={`w-12 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
-                            voiceMuted
-                              ? "bg-red-500/20 border-red-400/50 text-red-200"
-                              : "bg-white/10 border-white/20 text-ivory hover:bg-white/18"
-                          }`}
-                          aria-label={voiceMuted ? "Unmute" : "Mute"}
-                        >
-                          {voiceMuted ? (
-                            <MicOff className="w-5 h-5" strokeWidth={1.5} />
-                          ) : (
-                            <Mic className="w-5 h-5" strokeWidth={1.5} />
-                          )}
-                        </button>
+                      </div>
+                    )}
 
-                        <button
-                          type="button"
-                          onClick={stopVoiceSession}
-                          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-emergency hover:bg-red-700 text-white text-sm font-medium transition-colors cursor-pointer"
-                        >
-                          <PhoneOff className="w-4 h-4" strokeWidth={1.5} />
-                          <span>{lang === "ar" ? "إنهاء" : "Terminer"}</span>
-                        </button>
-                      </>
+                    {messages.length <= 2 && !loading && (
+                      <div className="pt-2 space-y-2">
+                        <p className="text-[11px] font-medium text-taupe-dark">
+                          {lang === "ar"
+                            ? "طلبات سريعة :"
+                            : "Actions rapides :"}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {quickPrompts.map((prompt) => (
+                            <button
+                              key={prompt}
+                              type="button"
+                              onClick={() => sendChatMessage(prompt)}
+                              className="px-3 py-1.5 rounded-full bg-white hover:bg-anthracite hover:text-ivory border border-taupe/25 text-xs text-anthracite transition-colors cursor-pointer text-start"
+                            >
+                              {prompt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div ref={scrollEndRef} />
+                  </div>
+
+                  {/* Chat Composer */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      sendChatMessage(input);
+                    }}
+                    className="p-4 bg-white border-t border-taupe/20 flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder={
+                        lang === "ar"
+                          ? "اطلب حجزاً أو اسأل بأي لغة..."
+                          : "Demandez un rendez-vous ou posez une question..."
+                      }
+                      className="flex-1 px-4 py-2.5 rounded-full bg-ivory border border-taupe/25 text-xs sm:text-sm text-anthracite placeholder:text-taupe focus:border-wood outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading || !input.trim()}
+                      className="w-10 h-10 rounded-full bg-anthracite hover:bg-anthracite-soft disabled:opacity-40 text-ivory flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                      aria-label={lang === "ar" ? "إرسال" : "Envoyer"}
+                    >
+                      <Send
+                        className="w-4 h-4 rtl:-scale-x-100"
+                        strokeWidth={1.5}
+                      />
+                    </button>
+                  </form>
+                </>
+              ) : (
+                /* TAB 2: LBF Care Voice Co-Pilot */
+                <div className="flex-1 bg-anthracite text-ivory flex flex-col justify-between p-6 overflow-y-auto">
+                  <div className="text-center space-y-2 pt-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/8 border border-white/14 text-[11px] font-medium text-champagne">
+                      <AudioLines
+                        className="w-3.5 h-3.5 text-wood"
+                        strokeWidth={1.5}
+                      />
+                      <span>
+                        {lang === "ar"
+                          ? "مساعد LBF الصوتي • مباشر ومستمر"
+                          : "LBF Care • Co-Pilote Vocal Direct"}
+                      </span>
+                    </span>
+                    <h3 className="editorial-serif text-2xl sm:text-3xl text-ivory">
+                      {lang === "ar"
+                        ? "تحدّث مباشرة مع استقبال LBF"
+                        : "Parlez en direct avec LBF"}
+                    </h3>
+                    <p className="text-xs text-ivory/70 max-w-xs mx-auto leading-relaxed">
+                      {lang === "ar"
+                        ? "يبقى الاتصال الصوتي شغالاً في الأعلى حتى عندما يفتح لك الحجز، يملأ بياناتك أمامك، أو ينقلك عبر أقسام الموقع."
+                        : "Votre appel reste actif en haut de l'écran pendant que j'ouvre votre réservation, remplis vos champs en direct ou vous guide sur le site."}
+                    </p>
+                  </div>
+
+                  {/* Living Dual-Aura Acoustic Orb */}
+                  <div className="my-5 flex flex-col items-center justify-center gap-4">
+                    <div className="relative flex items-center justify-center w-44 h-44">
+                      <motion.div
+                        animate={{
+                          scale: isVoiceActive ? 1 + voiceVolume * 0.42 : 1,
+                          opacity: isVoiceActive ? 0.52 : 0.2,
+                        }}
+                        transition={{ duration: 0.14 }}
+                        className={`absolute inset-0 rounded-full blur-xl transition-colors duration-500 ${
+                          voiceState === "listening"
+                            ? "bg-gradient-to-tr from-mineral/80 via-[#4B7E84]/45 to-taupe/30"
+                            : voiceState === "speaking"
+                            ? "bg-gradient-to-tr from-wood/65 via-champagne/45 to-taupe/35"
+                            : "bg-gradient-to-tr from-mineral/45 via-wood/35 to-champagne/25"
+                        }`}
+                      />
+                      <motion.div
+                        animate={{
+                          scale: isVoiceActive ? 1 + voiceVolume * 0.2 : 1,
+                        }}
+                        transition={{ duration: 0.14 }}
+                        className={`relative w-32 h-32 rounded-full border flex flex-col items-center justify-center gap-1.5 transition-all duration-300 ${
+                          voiceState === "speaking"
+                            ? "bg-gradient-to-br from-[#AA8C70] to-wood-dark border-champagne/60 shadow-[0_0_45px_rgba(156,126,99,0.36)]"
+                            : voiceState === "listening"
+                            ? "bg-gradient-to-br from-mineral to-mineral-dark border-[#7AB3B8]/60 shadow-[0_0_45px_rgba(45,76,80,0.48)]"
+                            : "bg-anthracite-soft border-white/15 shadow-[0_0_32px_rgba(27,31,38,0.38)]"
+                        }`}
+                      >
+                        {voiceState === "connecting" ? (
+                          <Loader2 className="w-8 h-8 text-wood animate-spin" />
+                        ) : (
+                          <Mic
+                            className={`w-8 h-8 ${
+                              voiceMuted
+                                ? "text-red-300"
+                                : isVoiceActive
+                                ? "text-ivory"
+                                : "text-champagne"
+                            }`}
+                            strokeWidth={1.5}
+                          />
+                        )}
+                        <span className="text-[11px] font-medium text-ivory/90">
+                          {voiceState === "idle"
+                            ? lang === "ar"
+                              ? "جاهز"
+                              : "Prêt"
+                            : voiceState === "connecting"
+                            ? lang === "ar"
+                              ? "اتصال..."
+                              : "Connexion..."
+                            : voiceState === "listening"
+                            ? lang === "ar"
+                              ? "أستمع إليك..."
+                              : "À l'écoute..."
+                            : voiceState === "speaking"
+                            ? lang === "ar"
+                              ? "يتحدث..."
+                              : "En train de parler..."
+                            : lang === "ar"
+                            ? "تنبيه"
+                            : "Attention"}
+                        </span>
+                      </motion.div>
+                    </div>
+
+                    {voiceStatusNote && (
+                      <p className="text-[11px] text-center text-champagne/88 bg-white/6 border border-white/10 rounded-xl px-3.5 py-2 max-w-xs leading-relaxed">
+                        {voiceStatusNote}
+                      </p>
+                    )}
+
+                    {voiceBooking && (
+                      <BookingConfirmationCard
+                        booking={voiceBooking}
+                        lang={lang}
+                        dark
+                      />
+                    )}
+
+                    {/* Live Transcripts Box */}
+                    {voiceTranscripts.length > 0 && (
+                      <div className="w-full max-h-36 overflow-y-auto space-y-2 px-1">
+                        {voiceTranscripts.map((tr) => (
+                          <div
+                            key={tr.id}
+                            className={`text-xs px-3 py-2 rounded-xl ${
+                              tr.role === "user"
+                                ? "bg-white/10 text-ivory ms-6"
+                                : "bg-wood/20 border border-wood/30 text-ivory me-6"
+                            }`}
+                          >
+                            {tr.text}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
 
-                  <p className="text-[11px] text-center text-ivory/50">
-                    {lang === "ar"
-                      ? "تشفير مباشر عبر الرموز المؤقتة — لا يتم حفظ التسجيلات الصوتية."
-                      : "Connexion sécurisée par jeton éphémère — aucun enregistrement conservé."}
-                  </p>
+                  {/* Voice Action Controls */}
+                  <div className="space-y-3 pt-2">
+                    <div className="flex items-center justify-center gap-3">
+                      {!isVoiceActive ? (
+                        <button
+                          type="button"
+                          onClick={startVoiceCall}
+                          className="btn-lbf-gold inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-medium cursor-pointer"
+                        >
+                          <Mic className="w-4 h-4" strokeWidth={1.5} />
+                          <span>
+                            {lang === "ar"
+                              ? "بدء المحادثة الصوتية"
+                              : "Démarrer la session vocale"}
+                          </span>
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={toggleVoiceMute}
+                            className={`w-12 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                              voiceMuted
+                                ? "bg-red-500/20 border-red-400/50 text-red-200"
+                                : "bg-white/10 border-white/20 text-ivory hover:bg-white/18"
+                            }`}
+                            aria-label={voiceMuted ? "Unmute" : "Mute"}
+                          >
+                            {voiceMuted ? (
+                              <MicOff className="w-5 h-5" strokeWidth={1.5} />
+                            ) : (
+                              <Mic className="w-5 h-5" strokeWidth={1.5} />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={onClose}
+                            className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/20 text-ivory text-xs font-medium transition-colors cursor-pointer"
+                          >
+                            <Minimize2 className="w-4 h-4" strokeWidth={1.5} />
+                            <span>
+                              {lang === "ar" ? "تصفح أثناء المكالمة" : "Naviguer"}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={stopVoiceSession}
+                            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emergency hover:bg-red-700 text-white text-sm font-medium transition-colors cursor-pointer"
+                          >
+                            <PhoneOff className="w-4 h-4" strokeWidth={1.5} />
+                            <span>{lang === "ar" ? "إنهاء" : "Terminer"}</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-center text-ivory/50">
+                      {lang === "ar"
+                        ? "تشفير مباشر عبر الرموز المؤقتة — لا يتم حفظ التسجيلات الصوتية."
+                        : "Connexion sécurisée par jeton éphémère — aucun enregistrement conservé."}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
-          </motion.aside>
-        </div>
-      )}
-    </AnimatePresence>
+              )}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

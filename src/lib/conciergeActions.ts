@@ -21,6 +21,22 @@ export type ConciergeSectionId =
   | "faq"
   | "contact";
 
+export interface LiveBookingPatch {
+  seq: number;
+  specialtyId?: SpecialtyId;
+  doctorId?: string;
+  day?: DayKey;
+  period?: "morning" | "afternoon";
+  specificSlot?: string;
+  patientName?: string;
+  patientPhone?: string;
+  notes?: string;
+  urgent?: boolean;
+  targetStep?: 1 | 2 | 3 | 4;
+  confirmNow?: boolean;
+  reference?: string;
+}
+
 export interface ConfirmedAiBooking {
   reference: string;
   specialtyId: SpecialtyId;
@@ -534,14 +550,71 @@ export const DEEPSEEK_CONCIERGE_TOOLS = [
 
 /**
  * Gemini 4 Live Tool Declarations (`bidiGenerateContentSetup.tools`)
+ * Persistent Co-Pilot tools: the voice call stays 100% live in a floating Dynamic Pill
+ * while the patient watches forms fill, modals open, and sections scroll in real time.
  */
 export const GEMINI_LIVE_TOOLS = [
   {
     functionDeclarations: [
       {
+        name: "open_booking_modal",
+        description:
+          "Open the interactive booking modal on screen while keeping the voice call LIVE in a top pill. Call this immediately when the patient wants to reserve or browse slots, pre-filling any specialty, doctor, day, period, name, or phone already mentioned.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            specialtyId: {
+              type: "STRING",
+              description:
+                "One of: pma, gynecologie, pediatrie, chirurgie, anesthesie, gastrologie, hematologie, radiologie, biologie, urgences",
+            },
+            preferredDay: {
+              type: "STRING",
+              description: "Day of week: dimanche, lundi, mardi, mercredi, jeudi, vendredi, samedi",
+            },
+            timeSlot: {
+              type: "STRING",
+              description: "morning or afternoon",
+            },
+            doctorName: { type: "STRING" },
+            patientName: { type: "STRING" },
+            patientPhone: { type: "STRING" },
+            notes: { type: "STRING" },
+          },
+        },
+      },
+      {
+        name: "update_booking_form",
+        description:
+          "Live-fill or update fields inside the open appointment booking form right before the patient's eyes while staying on the voice call. Set confirmNow=true once specialty, patientName, and patientPhone are known to finalize Step 4 and display the official RDV-LBF reference on screen.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            specialtyId: {
+              type: "STRING",
+              description:
+                "One of: pma, gynecologie, pediatrie, chirurgie, anesthesie, gastrologie, hematologie, radiologie, biologie, urgences",
+            },
+            doctorName: { type: "STRING" },
+            preferredDay: { type: "STRING" },
+            timeSlot: { type: "STRING", description: "morning or afternoon" },
+            specificSlot: { type: "STRING", description: "e.g. 09:00, 10:30, 14:00" },
+            patientName: { type: "STRING" },
+            patientPhone: { type: "STRING" },
+            notes: { type: "STRING" },
+            isUrgent: { type: "BOOLEAN" },
+            confirmNow: {
+              type: "BOOLEAN",
+              description:
+                "Set true to finalize and display the confirmed RDV-LBF reference screen once patientName and patientPhone are provided.",
+            },
+          },
+        },
+      },
+      {
         name: "create_appointment",
         description:
-          "Register an appointment request at LBF Private Hospital once the patient has spoken their desired department, full name, and phone number.",
+          "Directly confirm and display the finalized appointment card (Step 4, RDV-LBF reference) when you already have specialty, patientName, and patientPhone.",
         parameters: {
           type: "OBJECT",
           properties: {
@@ -561,35 +634,23 @@ export const GEMINI_LIVE_TOOLS = [
         },
       },
       {
-        name: "open_booking_modal",
+        name: "open_patient_portal",
         description:
-          "Open the visual appointment booking calendar on screen, pre-filled with the requested specialty, day, or doctor.",
+          "Open the Patient Portal modal on screen while staying LIVE on voice so the user can check laboratory and radiology reports. Set autoDemoUnlock=true if the user asks to preview the demo results.",
         parameters: {
           type: "OBJECT",
           properties: {
-            specialtyId: {
-              type: "STRING",
-              description:
-                "One of: pma, gynecologie, pediatrie, chirurgie, anesthesie, gastrologie, hematologie, radiologie, biologie, urgences",
+            autoDemoUnlock: {
+              type: "BOOLEAN",
+              description: "True to auto-fill demo code LBF-2026-842 and unlock sample lab/radiology reports.",
             },
-            preferredDay: { type: "STRING" },
-            doctorName: { type: "STRING" },
           },
-        },
-      },
-      {
-        name: "open_patient_portal",
-        description:
-          "Open the Patient Portal modal on screen so the user can check their laboratory and radiology reports.",
-        parameters: {
-          type: "OBJECT",
-          properties: {},
         },
       },
       {
         name: "navigate_to_section",
         description:
-          "Scroll the website to a requested section: poles, pma, planning, espace-patient, plateau, fondateurs, equipe, temoignages, faq, contact.",
+          "Close any blocking modal and smoothly scroll the website to a requested section while keeping the voice call LIVE: poles, pma, planning, espace-patient, plateau, fondateurs, equipe, temoignages, faq, contact.",
         parameters: {
           type: "OBJECT",
           properties: {
@@ -599,8 +660,17 @@ export const GEMINI_LIVE_TOOLS = [
         },
       },
       {
+        name: "close_active_modal",
+        description:
+          "Close any currently open booking or patient portal modal while keeping the voice call LIVE.",
+        parameters: {
+          type: "OBJECT",
+          properties: {},
+        },
+      },
+      {
         name: "switch_language",
-        description: "Switch website language to French ('fr') or Arabic ('ar').",
+        description: "Switch website language to French ('fr') or Arabic ('ar') while staying LIVE on voice.",
         parameters: {
           type: "OBJECT",
           properties: {
