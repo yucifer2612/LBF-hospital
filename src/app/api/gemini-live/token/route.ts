@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { buildLbfSystemPrompt } from "@/lib/hospitalKnowledge";
+import { GEMINI_LIVE_TOOLS } from "@/lib/conciergeActions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,7 +8,7 @@ export const maxDuration = 15;
 
 /**
  * Generates a short-lived single-use ephemeral token for Google Gemini 4 Live
- * (`models/gemini-4-live`) so GEMINI_API_KEY never leaves the server.
+ * (`models/gemini-4-live`) with interactive tool calling so GEMINI_API_KEY never leaves the server.
  */
 export async function POST(request: Request) {
   try {
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     const model = process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-4-live";
     const systemInstruction = `${buildLbfSystemPrompt(
       lang
-    )}\n\nCONSIGNE VOCALE TEMPS RÉEL : Réponds avec une voix chaleureuse, posée et naturelle, en 1 à 2 phrases courtes et directes (comme une conseillère d'accueil de clinique privée suisse).`;
+    )}\n\nCONSIGNE VOCALE TEMPS RÉEL : Réponds avec une voix chaleureuse, posée et naturelle, en 1 à 2 phrases courtes et directes (comme une conseillère d'accueil de clinique privée suisse). Tu peux utiliser tes outils vocaux (create_appointment, open_booking_modal, open_patient_portal, navigate_to_section, switch_language) dès que le patient demande une action ou une réservation.`;
 
     if (!apiKey) {
       return NextResponse.json({
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
       systemInstruction: {
         parts: [{ text: systemInstruction }],
       },
+      tools: GEMINI_LIVE_TOOLS,
       inputAudioTranscription: {},
       outputAudioTranscription: {},
     };

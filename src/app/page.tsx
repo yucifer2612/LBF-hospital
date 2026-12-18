@@ -149,9 +149,19 @@ export default function HomePage() {
         open={aiOpen}
         initialTab={aiInitialTab}
         onClose={() => setAiOpen(false)}
-        onBookWithDoctor={(specId, docId) =>
-          openBooking(specId, undefined, docId)
+        onBookWithDoctor={(specId, day, docId, note) =>
+          openBooking(specId, day, docId, note)
         }
+        onOpenPortal={openPortalModal}
+        onNavigateSection={(sectionId) => {
+          setAiOpen(false);
+          window.setTimeout(() => {
+            const el = document.getElementById(sectionId);
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }, 180);
+        }}
       />
 
       <BookingModal

@@ -7,11 +7,18 @@ export type LiveConnectionState =
   | "speaking"
   | "error";
 
+export interface LiveToolCall {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
 export interface GeminiLiveCallbacks {
   onStateChange: (state: LiveConnectionState) => void;
   onVolume: (level: number) => void;
   onTranscriptChunk: (role: "user" | "assistant", text: string) => void;
   onTurnComplete?: () => void;
+  onToolCall?: (call: LiveToolCall) => Record<string, unknown>;
   onError: (message: string) => void;
 }
 
@@ -98,8 +105,8 @@ registerProcessor("lbf-mic-capture", LbfMicCaptureProcessor);
 
 /**
  * Real-time low-latency full-duplex PCM16 WebSocket client for Gemini 4 Live.
- * Uses native hardware AudioContext + AudioWorkletNode (with ScriptProcessor fallback)
- * for crisp mobile & desktop audio with natural interruption (barge-in).
+ * Streams microphone audio using the official `realtimeInput.audio` schema,
+ * supports live voice tool calling, instant greeting, and smooth mobile audio playback.
  */
 export class GeminiLiveAudioSession {
   private ws: WebSocket | null = null;
@@ -113,6 +120,7 @@ export class GeminiLiveAudioSession {
   private nextPlayTime = 0;
   private muted = false;
   private micStarted = false;
+  private greetingPrompt: string | null = null;
   private setupTimer: number | null = null;
   private callbacks: GeminiLiveCallbacks;
 
@@ -128,12 +136,14 @@ export class GeminiLiveAudioSession {
     wsUrl: string;
     token: string;
     setup: Record<string, unknown>;
+    greetingPrompt?: string;
     mediaStream?: MediaStream;
     inputCtx?: AudioContext;
     outputCtx?: AudioContext;
   }) {
     this.callbacks.onStateChange("connecting");
     this.micStarted = false;
+    this.greetingPrompt = params.greetingPrompt || null;
 
     if (params.mediaStream) {
       this.mediaStream = params.mediaStream;
@@ -159,7 +169,6 @@ export class GeminiLiveAudioSession {
       (window as unknown as { webkitAudioContext: typeof AudioContext })
         .webkitAudioContext;
 
-    // Use pre-unlocked or native hardware sample rate AudioContext so iOS/Android resamples smoothly
     this.inputCtx = params.inputCtx || new AudioCtx();
     this.outputCtx = params.outputCtx || new AudioCtx();
     if (this.inputCtx.state === "suspended") {
@@ -178,7 +187,6 @@ export class GeminiLiveAudioSession {
 
     this.ws.onopen = () => {
       if (!this.ws) return;
-      // Send exact setup object matching the constrained ephemeral token
       this.ws.send(JSON.stringify({ setup: params.setup }));
 
       this.setupTimer = window.setTimeout(() => {
@@ -196,6 +204,13 @@ export class GeminiLiveAudioSession {
             : await (event.data as Blob).text();
         const payload = JSON.parse(text) as {
           setupComplete?: Record<string, unknown>;
+          toolCall?: {
+            functionCalls?: {
+              id?: string;
+              name?: string;
+              args?: Record<string, unknown>;
+            }[];
+          };
           serverContent?: {
             interrupted?: boolean;
             turnComplete?: boolean;
@@ -216,6 +231,58 @@ export class GeminiLiveAudioSession {
             this.setupTimer = null;
           }
           await this.beginListening();
+          // Trigger an immediate warm spoken welcome so user hears audio within 1s
+          if (this.greetingPrompt && this.ws?.readyState === WebSocket.OPEN) {
+            this.ws.send(
+              JSON.stringify({
+                clientContent: {
+                  turns: [
+                    {
+                      role: "user",
+                      parts: [{ text: this.greetingPrompt }],
+                    },
+                  ],
+                  turnComplete: true,
+                },
+              })
+            );
+          }
+          return;
+        }
+
+        // Handle real-time Voice Function Calling (book appointments, open portal, navigate, etc.)
+        if (payload.toolCall?.functionCalls?.length) {
+          const functionResponses = payload.toolCall.functionCalls
+            .filter((fc) => fc.name)
+            .map((fc) => {
+              const callId = fc.id || `call_${Date.now()}`;
+              const callName = fc.name!;
+              const result = this.callbacks.onToolCall
+                ? this.callbacks.onToolCall({
+                    id: callId,
+                    name: callName,
+                    args: fc.args || {},
+                  })
+                : { ok: true };
+              return {
+                id: callId,
+                name: callName,
+                response: result,
+              };
+            });
+
+          if (
+            functionResponses.length > 0 &&
+            this.ws?.readyState === WebSocket.OPEN
+          ) {
+            this.ws.send(
+              JSON.stringify({
+                toolResponse: {
+                  functionResponses,
+                },
+              })
+            );
+          }
           return;
         }
 
@@ -296,15 +363,14 @@ export class GeminiLiveAudioSession {
     const pcm16 = downsampleTo16k(input, this.inputCtx.sampleRate);
     const b64 = int16ToBase64(pcm16);
 
+    // Official Gemini 4 Live real-time audio payload (`realtimeInput.audio`)
     this.ws.send(
       JSON.stringify({
         realtimeInput: {
-          mediaChunks: [
-            {
-              mimeType: "audio/pcm;rate=16000",
-              data: b64,
-            },
-          ],
+          audio: {
+            mimeType: "audio/pcm;rate=16000",
+            data: b64,
+          },
         },
       })
     );
