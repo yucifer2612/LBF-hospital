@@ -175,7 +175,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem("lbf-hospital-lang")==="ar"){var h=document.documentElement;h.lang="ar";h.dir="rtl";}}catch(e){}})();`,
+            __html: `(function(){try{var h=document.documentElement;if(localStorage.getItem("lbf-hospital-lang")==="ar"){h.lang="ar";h.dir="rtl";}if(sessionStorage.getItem("lbf_luxury_intro_seen_v1")==="1"){h.dataset.lbfIntroSeen="1";}}catch(e){}})();`,
           }}
         />
       </head>

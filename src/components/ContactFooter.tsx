@@ -18,21 +18,18 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useSiteCms } from "@/context/SiteCmsContext";
-import {
-  HOSPITAL_INFO,
-  UI_COPY,
-  getGoogleMapsEmbedUrl,
-} from "@/data/hospitalData";
+import { HOSPITAL_INFO, UI_COPY } from "@/data/hospitalData";
 import { LbfLogo } from "./LbfLogo";
 import { SafeImage } from "./SafeImage";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { Reveal, ArchitecturalRule } from "./MotionPrimitives";
+import { LbfLuxuryMap, type LuxuryMapStyle } from "./LbfLuxuryMap";
 
 interface ContactFooterProps {
   onOpenBooking: () => void;
 }
 
-type MapStyleMode = "luxury" | "satellite" | "standard";
+type MapStyleMode = LuxuryMapStyle;
 
 export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
   const { lang, t } = useLanguage();
@@ -67,19 +64,6 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
     { href: "#plateau-technique", label: t(UI_COPY.nav.plateau) },
     { href: "#fondateurs", label: lang === "ar" ? "المؤسِّسون والإدارة" : "Direction & Fondateurs" },
   ];
-
-  const embedUrl = getGoogleMapsEmbedUrl(
-    lang,
-    mapStyle === "satellite" ? "satellite" : "plan"
-  );
-
-  // Architectural cool-limestone & mineral-slate map styling harmonized with #F8F7F4 / #2D4C50 / #1B1F26
-  const mapFilterClass =
-    mapStyle === "luxury"
-      ? "grayscale-[48%] sepia-[10%] hue-rotate-[155deg] saturate-[0.72] contrast-[1.04] brightness-[0.99]"
-      : mapStyle === "satellite"
-      ? "contrast-[1.03] saturate-[0.92]"
-      : "";
 
   const handleCopyAddress = async () => {
     try {
@@ -339,27 +323,12 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
                 </div>
               </div>
 
-              {/* Interactive Map Canvas */}
+              {/* Interactive Luxury Map Canvas with Branded LBF Monogram Pin */}
               <div className="relative flex-1 min-h-[410px] bg-stone overflow-hidden">
-                <iframe
-                  key={`${lang}-${mapStyle === "satellite" ? "sat" : "plan"}`}
-                  title="LBF Private Hospital — Ilot n° 264, Lot n° 10, Tipaza 42000"
-                  src={embedUrl}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  className={`absolute inset-0 w-full h-full border-0 transition-all duration-500 ${mapFilterClass}`}
-                />
-
-                {/* Subtle Mineral Architectural Tint Overlay in Plan Luxe mode */}
-                {mapStyle === "luxury" && (
-                  <div
-                    className="pointer-events-none absolute inset-0 bg-mineral/[0.05] mix-blend-multiply ring-1 ring-inset ring-anthracite/12"
-                    aria-hidden="true"
-                  />
-                )}
+                <LbfLuxuryMap mapStyle={mapStyle} lang={lang} />
 
                 {/* Floating Branded LBF Location & Navigation Glass Card */}
-                <div className="pointer-events-none absolute inset-x-3 sm:inset-x-5 bottom-4 flex justify-start">
+                <div className="pointer-events-none absolute inset-x-3 sm:inset-x-5 bottom-4 z-[400] flex justify-start">
                   <div className="pointer-events-auto w-full sm:w-auto sm:max-w-md rounded-2xl bg-anthracite/94 backdrop-blur-xl text-ivory p-3.5 border border-white/15 shadow-[0_18px_40px_rgba(0,0,0,0.35)] flex items-center gap-3.5">
                     <div className="w-16 h-16 rounded-xl overflow-hidden border border-white/15 shrink-0 hidden sm:block">
                       <SafeImage

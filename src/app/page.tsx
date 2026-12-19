@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
+import { LuxurySiteIntro } from "@/components/LuxurySiteIntro";
 import { Header } from "@/components/Header";
 import { HeroSection } from "@/components/HeroSection";
 import { MobileQuickDock } from "@/components/MobileQuickDock";
@@ -108,6 +109,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory text-anthracite">
+      <LuxurySiteIntro />
       <ScrollProgressBar />
 
       <Header
