@@ -41,6 +41,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { printLabQrTicket } from "@/lib/labQrTicket";
+import { SiteCmsStudio } from "./SiteCmsStudio";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   DAYS_OF_WEEK,
@@ -2101,109 +2102,19 @@ export function DiagnosticModule({
 }
 
 /* ============================================================================
- * 7. WEBSITE CMS & REPUTATION — CLEAN & AIRY
+ * 7. WEBSITE CMS & MEDIA STUDIO — FULL LIVE CONTROL
  * ========================================================================== */
-export function CmsModule({ snapshot, onMutate }: ModuleCommonProps) {
-  const { lang } = useLanguage();
-  const isAr = lang === "ar";
-  const [enabled, setEnabled] = useState(
-    snapshot.cmsSettings.announcementEnabled
-  );
-  const [annFr, setAnnFr] = useState(snapshot.cmsSettings.announcementFr);
-  const [annAr, setAnnAr] = useState(snapshot.cmsSettings.announcementAr);
-
+export function CmsModule({
+  snapshot,
+  r2Connected,
+  onMutate,
+}: ModuleCommonProps) {
   return (
-    <div className="space-y-5 w-full min-w-0">
-      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="editorial-serif text-xl text-anthracite flex items-center gap-2">
-              <Globe className="w-4 h-4 text-mineral" />
-              <span>
-                {isAr ? "شريط إعلانات الموقع" : "Bannière d'annonce publique"}
-              </span>
-            </h3>
-            <p className="text-xs text-ink-muted mt-0.5">
-              {isAr
-                ? "رسالة تظهر للمرضى في أعلى الموقع العام."
-                : "Message affiché en haut du site public LBF."}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setEnabled((v) => !v)}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-              enabled
-                ? "bg-mineral text-white"
-                : "bg-ivory text-ink-muted border border-taupe/22"
-            }`}
-          >
-            {enabled
-              ? isAr
-                ? "مفعّل"
-                : "Active"
-              : isAr
-              ? "متوقف"
-              : "Inactive"}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <textarea
-            rows={3}
-            value={annFr}
-            onChange={(e) => setAnnFr(e.target.value)}
-            placeholder="Texte en français..."
-            className="w-full p-3.5 rounded-xl bg-ivory border border-taupe/20 text-xs outline-none focus:border-wood"
-          />
-          <textarea
-            rows={3}
-            dir="rtl"
-            value={annAr}
-            onChange={(e) => setAnnAr(e.target.value)}
-            placeholder="النص بالعربية..."
-            className="w-full p-3.5 rounded-xl bg-ivory border border-taupe/20 text-xs outline-none focus:border-wood"
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={() =>
-            onMutate(
-              "update_cms",
-              {
-                announcementEnabled: enabled,
-                announcementFr: annFr,
-                announcementAr: annAr,
-              },
-              isAr ? "تم الحفظ" : "Enregistré"
-            )
-          }
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-anthracite hover:bg-mineral text-ivory text-xs font-semibold cursor-pointer"
-        >
-          <Save className="w-3.5 h-3.5" />
-          <span>{isAr ? "حفظ التغييرات" : "Enregistrer"}</span>
-        </button>
-      </div>
-
-      <div className="min-w-0 overflow-hidden rounded-2xl bg-white border border-taupe/18 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-wood-dark flex items-center gap-1.5">
-            <Star className="w-4 h-4 fill-wood text-wood" />
-            <span>Google Maps • Tipaza</span>
-          </p>
-          <p className="text-sm font-semibold text-anthracite">
-            {isAr
-              ? "8 تقييمات حقيقية موثّقة منشورة"
-              : "8 avis patients authentiques publiés"}
-          </p>
-        </div>
-        <span className="px-4 py-1.5 rounded-full bg-mineral-tint text-mineral text-xs font-semibold">
-          5.0 / 5 ★
-        </span>
-      </div>
-    </div>
+    <SiteCmsStudio
+      snapshot={snapshot}
+      r2Connected={r2Connected}
+      onMutate={onMutate}
+    />
   );
 }
 

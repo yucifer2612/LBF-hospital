@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import {
   HOSPITAL_INFO,
   UI_COPY,
@@ -35,8 +36,27 @@ type MapStyleMode = "luxury" | "satellite" | "standard";
 
 export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
   const { lang, t } = useLanguage();
+  const cms = useSiteCms();
   const [mapStyle, setMapStyle] = useState<MapStyleMode>("luxury");
   const [copiedAddr, setCopiedAddr] = useState(false);
+
+  const livePhoneMobile =
+    cms.contact?.phoneMobileDisplay || HOSPITAL_INFO.phoneMobileDisplay;
+  const livePhoneMobileHref = `tel:${livePhoneMobile.replace(/\s+/g, "").replace(/^0/, "+213")}`;
+  const livePhoneLandline =
+    cms.contact?.phoneLandlineDisplay || HOSPITAL_INFO.phoneLandlineDisplay;
+  const livePhoneLandlineHref = `tel:${livePhoneLandline.replace(/\s+/g, "").replace(/^0/, "+213")}`;
+  const liveEmail = cms.contact?.email || HOSPITAL_INFO.email;
+  const liveInstagram =
+    cms.contact?.instagramHandle || HOSPITAL_INFO.instagramHandle;
+  const liveInstagramUrl = liveInstagram.startsWith("http")
+    ? liveInstagram
+    : `https://www.instagram.com/${liveInstagram.replace(/^@/, "")}`;
+  const liveMapsUrl = cms.contact?.mapsUrl || HOSPITAL_INFO.mapsUrl;
+  const liveAddressStreet =
+    lang === "ar"
+      ? cms.contact?.addressAr || HOSPITAL_INFO.addressStreet.ar
+      : cms.contact?.addressFr || HOSPITAL_INFO.addressStreet.fr;
 
   const quickLinks = [
     { href: "#poles", label: t(UI_COPY.nav.poles) },
@@ -108,7 +128,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
               </a>
 
               <a
-                href={HOSPITAL_INFO.mapsUrl}
+                href={liveMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-taupe/30 hover:border-anthracite text-anthracite text-xs sm:text-[13px] font-medium transition-colors"
@@ -137,7 +157,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
                         {lang === "ar" ? "العنوان الرسمي" : "Adresse Officielle"}
                       </p>
                       <p className="heading-sans text-[15px] font-semibold text-anthracite leading-snug">
-                        {t(HOSPITAL_INFO.addressStreet)}
+                        {liveAddressStreet}
                       </p>
                       <p className="text-xs text-ink-muted">
                         {lang === "ar"
@@ -194,18 +214,18 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
 
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-0.5" dir="ltr">
                   <a
-                    href={HOSPITAL_INFO.phoneMobileHref}
+                    href={livePhoneMobileHref}
                     className="inline-flex items-center gap-2 heading-sans text-lg font-semibold text-ivory hover:text-wood transition-colors"
                   >
                     <Phone className="w-4 h-4 text-wood" strokeWidth={1.5} />
-                    <span>{HOSPITAL_INFO.phoneMobileDisplay}</span>
+                    <span>{livePhoneMobile}</span>
                   </a>
                   <span className="text-white/25">|</span>
                   <a
-                    href={HOSPITAL_INFO.phoneLandlineHref}
+                    href={livePhoneLandlineHref}
                     className="heading-sans text-base font-medium text-ivory/80 hover:text-ivory transition-colors"
                   >
-                    {HOSPITAL_INFO.phoneLandlineDisplay}
+                    {livePhoneLandline}
                   </a>
                 </div>
 
@@ -219,7 +239,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
               {/* Email & Instagram Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <a
-                  href={`mailto:${HOSPITAL_INFO.email}`}
+                  href={`mailto:${liveEmail}`}
                   className="lbf-card rounded-2xl p-4 hover:border-taupe/45 transition-colors flex items-start gap-3"
                 >
                   <Mail className="w-4 h-4 text-wood-dark shrink-0 mt-0.5" strokeWidth={1.5} />
@@ -228,13 +248,13 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
                       {lang === "ar" ? "البريد الإلكتروني" : "Email officiel"}
                     </p>
                     <p className="text-xs font-semibold text-anthracite truncate mt-0.5" dir="ltr">
-                      {HOSPITAL_INFO.email}
+                      {liveEmail}
                     </p>
                   </div>
                 </a>
 
                 <a
-                  href={HOSPITAL_INFO.instagramUrl}
+                  href={liveInstagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="lbf-card rounded-2xl p-4 hover:border-taupe/45 transition-colors flex items-start gap-3"
@@ -245,7 +265,7 @@ export function ContactFooter({ onOpenBooking }: ContactFooterProps) {
                       Instagram
                     </p>
                     <p className="text-xs font-semibold text-anthracite truncate mt-0.5" dir="ltr">
-                      {HOSPITAL_INFO.instagramHandle}
+                      {liveInstagram}
                     </p>
                   </div>
                 </a>

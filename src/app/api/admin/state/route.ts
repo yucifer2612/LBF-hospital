@@ -387,32 +387,100 @@ export async function POST(request: Request) {
       }
 
       case "update_cms": {
-        if (!perms.canEditCms) {
+        if (!perms.canEditCms && session.role !== "superadmin") {
           return NextResponse.json({ error: "forbidden" }, { status: 403 });
         }
+        const cur = snap.cmsSettings;
+        const nextHero =
+          payload.hero && typeof payload.hero === "object"
+            ? { ...(cur.hero || {}), ...(payload.hero as Record<string, string>) }
+            : cur.hero;
+        const nextContact =
+          payload.contact && typeof payload.contact === "object"
+            ? {
+                ...(cur.contact || {}),
+                ...(payload.contact as Record<string, string>),
+              }
+            : cur.contact;
+        const nextPma =
+          payload.pmaSection && typeof payload.pmaSection === "object"
+            ? {
+                ...(cur.pmaSection || {}),
+                ...(payload.pmaSection as Record<string, string>),
+              }
+            : cur.pmaSection;
+
         snap.cmsSettings = {
-          ...snap.cmsSettings,
+          ...cur,
           ...(typeof payload.announcementEnabled === "boolean"
             ? { announcementEnabled: payload.announcementEnabled }
             : {}),
           ...(typeof payload.announcementFr === "string"
-            ? { announcementFr: payload.announcementFr }
+            ? { announcementFr: payload.announcementFr.slice(0, 260) }
             : {}),
           ...(typeof payload.announcementAr === "string"
-            ? { announcementAr: payload.announcementAr }
+            ? { announcementAr: payload.announcementAr.slice(0, 260) }
             : {}),
           ...(typeof payload.hematologyNoteFr === "string"
-            ? { hematologyNoteFr: payload.hematologyNoteFr }
+            ? { hematologyNoteFr: payload.hematologyNoteFr.slice(0, 180) }
             : {}),
           ...(typeof payload.hematologyNoteAr === "string"
-            ? { hematologyNoteAr: payload.hematologyNoteAr }
+            ? { hematologyNoteAr: payload.hematologyNoteAr.slice(0, 180) }
+            : {}),
+          hero: nextHero,
+          contact: nextContact,
+          pmaSection: nextPma,
+          ...(payload.galleryImageOverrides &&
+          typeof payload.galleryImageOverrides === "object"
+            ? {
+                galleryImageOverrides:
+                  payload.galleryImageOverrides as typeof cur.galleryImageOverrides,
+              }
+            : {}),
+          ...(Array.isArray(payload.customGalleryPhotos)
+            ? {
+                customGalleryPhotos:
+                  payload.customGalleryPhotos.slice(
+                    0,
+                    30
+                  ) as typeof cur.customGalleryPhotos,
+              }
+            : {}),
+          ...(payload.doctorOverrides &&
+          typeof payload.doctorOverrides === "object"
+            ? {
+                doctorOverrides:
+                  payload.doctorOverrides as typeof cur.doctorOverrides,
+              }
+            : {}),
+          ...(Array.isArray(payload.customTestimonials)
+            ? {
+                customTestimonials:
+                  payload.customTestimonials.slice(
+                    0,
+                    25
+                  ) as typeof cur.customTestimonials,
+              }
+            : {}),
+          ...(Array.isArray(payload.hiddenTestimonialIds)
+            ? {
+                hiddenTestimonialIds: payload.hiddenTestimonialIds
+                  .filter((x): x is string => typeof x === "string")
+                  .slice(0, 50),
+              }
             : {}),
         };
         appendAudit(snap, {
           actorName: session.nameFr,
           actorRole: session.role,
-          actionFr: "Mise à jour des paramètres publics du site LBF",
-          actionAr: "تحديث إعدادات وإعلانات الموقع العام LBF",
+          actionFr:
+            typeof payload.auditSummaryFr === "string"
+              ? payload.auditSummaryFr
+              : "Mise à jour du contenu & médias du site public LBF",
+          actionAr:
+            typeof payload.auditSummaryAr === "string"
+              ? payload.auditSummaryAr
+              : "تحديث محتوى وصور الموقع العام LBF",
           target: "CMS Site Public",
           severity: "sensitive",
         });

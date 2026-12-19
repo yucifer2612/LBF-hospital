@@ -1,19 +1,36 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Quote, ExternalLink, Star, BadgeCheck } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import { HOSPITAL_INFO, TESTIMONIALS } from "@/data/hospitalData";
 import { Reveal } from "./MotionPrimitives";
 
 export function TestimonialsSection() {
   const { lang, isRtl, t } = useLanguage();
+  const cms = useSiteCms();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchXRef = useRef<number | null>(null);
 
-  const current = TESTIMONIALS[index];
+  const activeList = useMemo(() => {
+    const hidden = new Set(cms.hiddenTestimonialIds || []);
+    const custom = (cms.customTestimonials || []).map((c) => ({
+      id: c.id,
+      author: { fr: c.authorFr, ar: c.authorAr },
+      department: { fr: c.departmentFr, ar: c.departmentAr },
+      quote: { fr: c.quoteFr, ar: c.quoteAr },
+      sourceMeta: { fr: c.sourceMetaFr, ar: c.sourceMetaAr },
+    }));
+    const base = TESTIMONIALS.filter((item) => !hidden.has(item.id));
+    const combined = [...custom, ...base];
+    return combined.length > 0 ? combined : TESTIMONIALS;
+  }, [cms.customTestimonials, cms.hiddenTestimonialIds]);
+
+  const safeIndex = index % activeList.length;
+  const current = activeList[safeIndex];
 
   useEffect(() => {
     if (paused) return;
@@ -24,17 +41,17 @@ export function TestimonialsSection() {
       return;
     }
     const id = window.setInterval(() => {
-      setIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+      setIndex((prev) => (prev + 1) % activeList.length);
     }, 7000);
     return () => window.clearInterval(id);
-  }, [paused]);
+  }, [paused, activeList.length]);
 
   const handlePrev = () => {
-    setIndex((prev) => (prev - 1 + TESTIMONIALS.length) % TESTIMONIALS.length);
+    setIndex((prev) => (prev - 1 + activeList.length) % activeList.length);
   };
 
   const handleNext = () => {
-    setIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+    setIndex((prev) => (prev + 1) % activeList.length);
   };
 
   return (
@@ -143,19 +160,19 @@ export function TestimonialsSection() {
               role="tablist"
               aria-label={lang === "ar" ? "شهادات المرضى" : "Témoignages patients"}
             >
-              {TESTIMONIALS.map((item, i) => (
+              {activeList.map((item, i) => (
                 <button
                   key={item.id}
                   type="button"
                   role="tab"
-                  aria-selected={i === index}
+                  aria-selected={i === safeIndex}
                   onClick={() => setIndex(i)}
                   className={`h-2 rounded-full transition-all cursor-pointer ${
-                    i === index
+                    i === safeIndex
                       ? "w-8 bg-anthracite"
                       : "w-2 bg-taupe/35 hover:bg-taupe/65"
                   }`}
-                  aria-label={`${i + 1} / ${TESTIMONIALS.length}`}
+                  aria-label={`${i + 1} / ${activeList.length}`}
                 />
               ))}
             </div>

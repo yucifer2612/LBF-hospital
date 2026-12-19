@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import { HOSPITAL_FILM, UI_COPY } from "@/data/hospitalData";
 import { APPLE_EASE, acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
 
@@ -34,6 +35,12 @@ export function HeroSection({
   onOpenAi,
 }: HeroSectionProps) {
   const { lang, isRtl, t } = useLanguage();
+  const cms = useSiteCms();
+  const heroCms = cms.hero;
+  const customPoster =
+    heroCms?.posterUrl && heroCms.posterUrl !== HOSPITAL_FILM.poster
+      ? heroCms.posterUrl
+      : null;
   const sectionRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -99,23 +106,31 @@ export function HeroSection({
       id="top"
       className="relative overflow-hidden bg-anthracite text-ivory min-h-[88vh] sm:min-h-[92vh] lg:min-h-screen flex flex-col justify-between"
     >
-      {/* Pure Unobstructed Full-Bleed Cinema Video Canvas with Architectural Scroll Parallax */}
+      {/* Pure Unobstructed Full-Bleed Cinema Video Canvas (or Custom Admin Hero Photo) with Scroll Parallax */}
       <motion.div
         style={reduced ? undefined : { y: bgY, scale: bgScale }}
         className="absolute inset-0 z-0 will-change-transform"
       >
-        <video
-          ref={videoRef}
-          src={HOSPITAL_FILM.bgSrc}
-          poster={HOSPITAL_FILM.poster}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          aria-hidden="true"
-          className="w-full h-full object-cover object-center"
-        />
+        {customPoster ? (
+          <img
+            src={customPoster}
+            alt="LBF Private Hospital Tipaza"
+            className="w-full h-full object-cover object-center"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            src={HOSPITAL_FILM.bgSrc}
+            poster={heroCms?.posterUrl || HOSPITAL_FILM.poster}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-hidden="true"
+            className="w-full h-full object-cover object-center"
+          />
+        )}
         {/* Calibrated architectural scrim: deeper calm veil on mobile so glowing facade text stays serene behind editorial copy */}
         <div
           className={`absolute inset-0 ${
@@ -141,20 +156,32 @@ export function HeroSection({
           >
             <p className="inline-flex items-center gap-2 text-[10.5px] sm:text-[11px] font-medium tracking-[0.18em] sm:tracking-[0.2em] uppercase text-champagne">
               <span className="w-1.5 h-1.5 rounded-full bg-wood shrink-0" aria-hidden="true" />
-              <span>{t(UI_COPY.hero.eyebrow)}</span>
+              <span>
+                {lang === "ar"
+                  ? heroCms?.eyebrowAr || UI_COPY.hero.eyebrow.ar
+                  : heroCms?.eyebrowFr || UI_COPY.hero.eyebrow.fr}
+              </span>
             </p>
 
             <h1 className="editorial-serif text-[34px] sm:text-6xl lg:text-[74px] font-normal leading-[1.08] sm:leading-[1.04] tracking-[-0.015em] text-ivory">
-              <span className="block">{t(UI_COPY.hero.titleLine1)}</span>
+              <span className="block">
+                {lang === "ar"
+                  ? heroCms?.titleLine1Ar || UI_COPY.hero.titleLine1.ar
+                  : heroCms?.titleLine1Fr || UI_COPY.hero.titleLine1.fr}
+              </span>
               <span className="block text-champagne">
-                {t(UI_COPY.hero.titleLine2)}
+                {lang === "ar"
+                  ? heroCms?.titleLine2Ar || UI_COPY.hero.titleLine2.ar
+                  : heroCms?.titleLine2Fr || UI_COPY.hero.titleLine2.fr}
               </span>
             </h1>
 
             <p className="text-[14px] sm:text-[17px] leading-relaxed text-ivory/82 max-w-[54ch] font-light">
               {lang === "ar"
-                ? "مركز رائد للمساعدة على الإنجاب (PMA)، قاعات عمليات حديثة، تصوير طبي Siemens واستعجالات 24/24 في قلب تيبازة."
-                : "Centre PMA de référence, chirurgie moderne, imagerie Siemens et urgences 24/24h réunis dans un cadre architectural apaisant à Tipaza."}
+                ? heroCms?.subtitleAr ||
+                  "مركز رائد للمساعدة على الإنجاب (PMA)، قاعات عمليات حديثة، تصوير طبي Siemens واستعجالات 24/24 في قلب تيبازة."
+                : heroCms?.subtitleFr ||
+                  "Centre PMA de référence, chirurgie moderne, imagerie Siemens et urgences 24/24h réunis dans un cadre architectural apaisant à Tipaza."}
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">

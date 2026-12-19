@@ -593,6 +593,79 @@ export interface ScheduleSlotOverride {
   noteAr?: string;
 }
 
+export interface HeroCmsOverride {
+  eyebrowFr?: string;
+  eyebrowAr?: string;
+  titleLine1Fr?: string;
+  titleLine1Ar?: string;
+  titleLine2Fr?: string;
+  titleLine2Ar?: string;
+  subtitleFr?: string;
+  subtitleAr?: string;
+  posterUrl?: string;
+}
+
+export interface ContactCmsOverride {
+  phoneMobileDisplay?: string;
+  phoneLandlineDisplay?: string;
+  email?: string;
+  addressFr?: string;
+  addressAr?: string;
+  instagramHandle?: string;
+  mapsUrl?: string;
+}
+
+export interface PmaCmsOverride {
+  titleFr?: string;
+  titleAr?: string;
+  descriptionFr?: string;
+  descriptionAr?: string;
+  mainImageUrl?: string;
+  labImageUrl?: string;
+}
+
+export interface GalleryItemOverride {
+  imageUrl?: string;
+  titleFr?: string;
+  titleAr?: string;
+  hidden?: boolean;
+}
+
+export interface CustomGalleryPhoto {
+  id: string;
+  category: "architecture" | "imagerie" | "blocs" | "hebergement";
+  titleFr: string;
+  titleAr: string;
+  captionFr: string;
+  captionAr: string;
+  tagFr: string;
+  tagAr: string;
+  imageUrl: string;
+}
+
+export interface DoctorContentOverride {
+  nameFr?: string;
+  nameAr?: string;
+  roleFr?: string;
+  roleAr?: string;
+  bioFr?: string;
+  bioAr?: string;
+  imageUrl?: string;
+  hidden?: boolean;
+}
+
+export interface CustomTestimonialItem {
+  id: string;
+  authorFr: string;
+  authorAr: string;
+  departmentFr: string;
+  departmentAr: string;
+  quoteFr: string;
+  quoteAr: string;
+  sourceMetaFr: string;
+  sourceMetaAr: string;
+}
+
 export interface SiteCmsSettings {
   announcementEnabled: boolean;
   announcementFr: string;
@@ -602,6 +675,14 @@ export interface SiteCmsSettings {
   hematologyNoteFr: string;
   hematologyNoteAr: string;
   scheduleOverrides?: Record<string, ScheduleSlotOverride>;
+  hero?: HeroCmsOverride;
+  contact?: ContactCmsOverride;
+  pmaSection?: PmaCmsOverride;
+  galleryImageOverrides?: Record<string, GalleryItemOverride>;
+  customGalleryPhotos?: CustomGalleryPhoto[];
+  doctorOverrides?: Record<string, DoctorContentOverride>;
+  customTestimonials?: CustomTestimonialItem[];
+  hiddenTestimonialIds?: string[];
 }
 
 export interface SecurityAuditEntry {

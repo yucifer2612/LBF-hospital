@@ -7,6 +7,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { SiteCmsProvider } from "@/context/SiteCmsContext";
 import { MEDICAL_FAQS } from "@/data/conciergeData";
 import { getSiteUrl } from "@/lib/siteUrl";
 
@@ -189,7 +190,9 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(hospitalJsonLd) }}
         />
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          <SiteCmsProvider>{children}</SiteCmsProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

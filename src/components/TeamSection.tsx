@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import {
   MEDICAL_TEAM,
   TEAM_FILTER_TABS,
@@ -35,13 +36,31 @@ interface TeamSectionProps {
 
 export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
   const { lang, t } = useLanguage();
+  const cms = useSiteCms();
   const [activeFilter, setActiveFilter] = useState<TeamFilterId>("all");
   const [activeMember, setActiveMember] = useState<TeamMember | null>(null);
 
   const filteredMembers = useMemo(() => {
-    if (activeFilter === "all") return MEDICAL_TEAM;
-    return MEDICAL_TEAM.filter((m) => m.teamFilter === activeFilter);
-  }, [activeFilter]);
+    const ovMap = cms.doctorOverrides || {};
+    const merged = MEDICAL_TEAM.filter((m) => !ovMap[m.id]?.hidden).map((m) => {
+      const ov = ovMap[m.id];
+      if (!ov) return m;
+      return {
+        ...m,
+        image: ov.imageUrl || m.image,
+        role: {
+          fr: ov.roleFr || m.role.fr,
+          ar: ov.roleAr || m.role.ar,
+        },
+        bio: {
+          fr: ov.bioFr || m.bio.fr,
+          ar: ov.bioAr || m.bio.ar,
+        },
+      };
+    });
+    if (activeFilter === "all") return merged;
+    return merged.filter((m) => m.teamFilter === activeFilter);
+  }, [activeFilter, cms.doctorOverrides]);
 
   useEffect(() => {
     if (!activeMember) return;

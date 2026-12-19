@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * Public read-only CMS & Live Consultation Schedule Overrides endpoint.
- * Strictly returns ONLY public non-clinical settings (announcement banner + schedule overrides).
- * Cached at Vercel CDN edge for 60s to keep Free Tier reads ultra-light.
+ * Strictly returns ONLY public non-clinical settings & public CMS media/content overrides.
+ * Cached at Vercel CDN edge for 30s to keep Free Tier reads ultra-light while reflecting Admin edits fast.
  */
 export async function GET() {
   try {
@@ -23,11 +23,19 @@ export async function GET() {
         hematologyNoteFr: cms.hematologyNoteFr || "",
         hematologyNoteAr: cms.hematologyNoteAr || "",
         scheduleOverrides: cms.scheduleOverrides || {},
+        hero: cms.hero || {},
+        contact: cms.contact || {},
+        pmaSection: cms.pmaSection || {},
+        galleryImageOverrides: cms.galleryImageOverrides || {},
+        customGalleryPhotos: cms.customGalleryPhotos || [],
+        doctorOverrides: cms.doctorOverrides || {},
+        customTestimonials: cms.customTestimonials || [],
+        hiddenTestimonialIds: cms.hiddenTestimonialIds || [],
         updatedAt: snap.updatedAt,
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
         },
       }
     );
@@ -41,10 +49,18 @@ export async function GET() {
         hematologyNoteFr: "",
         hematologyNoteAr: "",
         scheduleOverrides: {},
+        hero: {},
+        contact: {},
+        pmaSection: {},
+        galleryImageOverrides: {},
+        customGalleryPhotos: [],
+        doctorOverrides: {},
+        customTestimonials: [],
+        hiddenTestimonialIds: [],
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=30",
+          "Cache-Control": "public, s-maxage=15",
         },
       }
     );

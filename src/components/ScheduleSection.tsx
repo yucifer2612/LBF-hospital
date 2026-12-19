@@ -13,6 +13,7 @@ import {
   Check,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import {
   DAYS_OF_WEEK,
   WEEKLY_SCHEDULE,
@@ -20,7 +21,6 @@ import {
   type DayKey,
   type SpecialtyId,
 } from "@/data/hospitalData";
-import type { ScheduleSlotOverride } from "@/lib/adminTypes";
 import {
   APPLE_EASE,
   Reveal,
@@ -34,49 +34,23 @@ interface ScheduleSectionProps {
 
 export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
   const { lang, t } = useLanguage();
+  const cms = useSiteCms();
+  const liveOverrides = cms.scheduleOverrides || {};
+  const hematoNote = {
+    fr: cms.hematologyNoteFr,
+    ar: cms.hematologyNoteAr,
+  };
   // Default to Jeudi to showcase LBF's complete verified Thursday lineup
   const [selectedDay, setSelectedDay] = useState<DayKey>("jeudi");
   const [selectedSpecialty, setSelectedSpecialty] = useState<SpecialtyId | "all">("all");
   const [specMenuOpen, setSpecMenuOpen] = useState(false);
   const [showAllMobile, setShowAllMobile] = useState(false);
-  const [liveOverrides, setLiveOverrides] = useState<
-    Record<string, ScheduleSlotOverride>
-  >({});
-  const [hematoNote, setHematoNote] = useState<{ fr?: string; ar?: string }>({});
   const specMenuRef = useRef<HTMLDivElement | null>(null);
   const [liveClock, setLiveClock] = useState<{
     timeStr: string;
     todayKey: DayKey;
     labOpen: boolean;
   } | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/public/cms")
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          data: {
-            scheduleOverrides?: Record<string, ScheduleSlotOverride>;
-            hematologyNoteFr?: string;
-            hematologyNoteAr?: string;
-          } | null
-        ) => {
-          if (!alive || !data) return;
-          if (data.scheduleOverrides) setLiveOverrides(data.scheduleOverrides);
-          if (data.hematologyNoteFr || data.hematologyNoteAr) {
-            setHematoNote({
-              fr: data.hematologyNoteFr,
-              ar: data.hematologyNoteAr,
-            });
-          }
-        }
-      )
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {

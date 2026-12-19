@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Instagram,
@@ -11,6 +11,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import {
   FOUNDERS,
   HOSPITAL_FILM,
@@ -31,7 +32,28 @@ interface FoundersSectionProps {
 
 export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
   const { lang, t } = useLanguage();
+  const cms = useSiteCms();
   const [filmOpen, setFilmOpen] = useState(false);
+
+  const liveFounders = useMemo(() => {
+    const ovMap = cms.doctorOverrides || {};
+    return FOUNDERS.map((f) => {
+      const ov = ovMap[f.id];
+      if (!ov) return f;
+      return {
+        ...f,
+        image: ov.imageUrl || f.image,
+        title: {
+          fr: ov.roleFr || f.title.fr,
+          ar: ov.roleAr || f.title.ar,
+        },
+        bio: {
+          fr: ov.bioFr || f.bio.fr,
+          ar: ov.bioAr || f.bio.ar,
+        },
+      };
+    });
+  }, [cms.doctorOverrides]);
 
   useEffect(() => {
     if (!filmOpen) return;
@@ -114,7 +136,7 @@ export function FoundersSection({ onBookSpecialty }: FoundersSectionProps) {
         {/* 3 Co-Founders Editorial Portrait Cards (Apple Auto-Glide Depth Carousel on Mobile, 3-Col Grid on Desktop) */}
         <LuxuryCarouselRail
           className="mt-8 lg:mt-12"
-          items={FOUNDERS}
+          items={liveFounders}
           getKey={(founder) => founder.id}
           desktopBreakpoint="lg"
           cardWidthClass="w-[84vw] max-w-[360px]"

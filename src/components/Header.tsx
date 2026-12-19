@@ -16,6 +16,7 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import { HOSPITAL_INFO, UI_COPY } from "@/data/hospitalData";
 import { LbfLogo } from "./LbfLogo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -39,44 +40,27 @@ const SECTION_IDS = [
 
 export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProps) {
   const { lang, t } = useLanguage();
+  const cms = useSiteCms();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("");
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
-  const [cmsAnnouncement, setCmsAnnouncement] = useState<{
-    enabled: boolean;
-    fr: string;
-    ar: string;
-  } | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/public/cms")
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          data: {
-            announcementEnabled?: boolean;
-            announcementFr?: string;
-            announcementAr?: string;
-          } | null
-        ) => {
-          if (!alive || !data) return;
-          if (data.announcementEnabled && (data.announcementFr || data.announcementAr)) {
-            setCmsAnnouncement({
-              enabled: true,
-              fr: data.announcementFr || "",
-              ar: data.announcementAr || "",
-            });
-          }
-        }
-      )
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const phoneMobileDisplay =
+    cms.contact?.phoneMobileDisplay || HOSPITAL_INFO.phoneMobileDisplay;
+  const phoneMobileHref = `tel:${phoneMobileDisplay.replace(/\s+/g, "").replace(/^0/, "+213")}`;
+  const phoneLandlineDisplay =
+    cms.contact?.phoneLandlineDisplay || HOSPITAL_INFO.phoneLandlineDisplay;
+  const phoneLandlineHref = `tel:${phoneLandlineDisplay.replace(/\s+/g, "").replace(/^0/, "+213")}`;
+  const addressDisplay =
+    lang === "ar"
+      ? cms.contact?.addressAr || HOSPITAL_INFO.addressStreet.ar
+      : cms.contact?.addressFr || HOSPITAL_INFO.addressStreet.fr;
+  const mapsHref = cms.contact?.mapsUrl || HOSPITAL_INFO.mapsUrl;
+  const hasAnnouncement =
+    Boolean(cms.announcementEnabled) &&
+    Boolean(cms.announcementFr || cms.announcementAr);
 
   useEffect(() => {
     const onScroll = () => {
@@ -168,44 +152,44 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
           <div className="flex items-center gap-3 sm:gap-5">
             <div className="flex items-center gap-2.5" dir="ltr">
               <a
-                href={HOSPITAL_INFO.phoneMobileHref}
+                href={phoneMobileHref}
                 className="inline-flex items-center gap-1.5 text-ivory hover:text-champagne transition-colors font-semibold sm:font-medium"
               >
                 <Phone className="w-3 h-3 text-wood" strokeWidth={1.6} />
-                <span>{HOSPITAL_INFO.phoneMobileDisplay}</span>
+                <span>{phoneMobileDisplay}</span>
               </a>
               <span className="text-white/20 hidden sm:inline">·</span>
               <a
-                href={HOSPITAL_INFO.phoneLandlineHref}
+                href={phoneLandlineHref}
                 className="hidden sm:inline text-ivory/72 hover:text-ivory transition-colors"
               >
-                {HOSPITAL_INFO.phoneLandlineDisplay}
+                {phoneLandlineDisplay}
               </a>
             </div>
 
             <a
-              href={HOSPITAL_INFO.mapsUrl}
+              href={mapsHref}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden md:inline-flex items-center gap-1.5 text-ivory/72 hover:text-champagne transition-colors border-s border-white/12 ps-4"
             >
               <MapPin className="w-3 h-3 text-wood" strokeWidth={1.5} />
-              <span>{t(HOSPITAL_INFO.addressStreet)}</span>
+              <span>{addressDisplay}</span>
             </a>
           </div>
         </div>
       </div>
 
       {/* Live Admin CMS Public Announcement Ribbon (only shown when enabled in /admin -> Site Public) */}
-      {cmsAnnouncement?.enabled && !bannerDismissed && !scrolled && (
+      {hasAnnouncement && !bannerDismissed && !scrolled && (
         <div className="pointer-events-auto bg-mineral/95 backdrop-blur-md border-b border-white/12 text-ivory">
           <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-3 text-[11px] sm:text-xs">
             <div className="flex items-center gap-2 min-w-0">
               <Megaphone className="w-3.5 h-3.5 text-champagne shrink-0" strokeWidth={1.6} />
               <p className="truncate font-medium">
                 {lang === "ar"
-                  ? cmsAnnouncement.ar || cmsAnnouncement.fr
-                  : cmsAnnouncement.fr || cmsAnnouncement.ar}
+                  ? cms.announcementAr || cms.announcementFr
+                  : cms.announcementFr || cms.announcementAr}
               </p>
             </div>
             <button

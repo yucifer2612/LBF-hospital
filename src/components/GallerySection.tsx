@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import {
   GALLERY_TABS,
   GALLERY_ITEMS,
@@ -95,14 +96,43 @@ const FLOOR_PREVIEWS: Record<
 
 export function GallerySection() {
   const { lang, t } = useLanguage();
+  const cms = useSiteCms();
   const [activeTab, setActiveTab] = useState<ClinicTabId>("architecture");
   const [selectedFloor, setSelectedFloor] = useState<string>("2");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const visibleItems: GalleryItem[] = useMemo(() => {
     if (activeTab === "floors") return [];
-    return GALLERY_ITEMS.filter((item) => item.category === activeTab);
-  }, [activeTab]);
+    const overrides = cms.galleryImageOverrides || {};
+    const customAdded: GalleryItem[] = (cms.customGalleryPhotos || [])
+      .filter((p) => p.category === activeTab)
+      .map((p) => ({
+        id: p.id,
+        category: p.category,
+        title: { fr: p.titleFr, ar: p.titleAr },
+        caption: { fr: p.captionFr, ar: p.captionAr },
+        tag: { fr: p.tagFr, ar: p.tagAr },
+        image: p.imageUrl,
+        objectPosition: "center",
+      }));
+
+    const baseMerged: GalleryItem[] = GALLERY_ITEMS.filter(
+      (item) => item.category === activeTab && !overrides[item.id]?.hidden
+    ).map((item) => {
+      const ov = overrides[item.id];
+      if (!ov) return item;
+      return {
+        ...item,
+        image: ov.imageUrl || item.image,
+        title: {
+          fr: ov.titleFr || item.title.fr,
+          ar: ov.titleAr || item.title.ar,
+        },
+      };
+    });
+
+    return [...customAdded, ...baseMerged];
+  }, [activeTab, cms.customGalleryPhotos, cms.galleryImageOverrides]);
 
   useEffect(() => {
     if (lightboxIndex === null) return;

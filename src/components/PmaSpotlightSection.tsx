@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Lock, Calendar, Microscope, HeartHandshake, ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useSiteCms } from "@/context/SiteCmsContext";
 import {
   PMA_JOURNEY_STEPS,
   getPractitionersForSpecialty,
@@ -21,6 +22,8 @@ export function PmaSpotlightSection({
   onBookSpecialty,
 }: PmaSpotlightSectionProps) {
   const { lang, t } = useLanguage();
+  const cms = useSiteCms();
+  const pmaCms = cms.pmaSection;
   const pmaTeam = getPractitionersForSpecialty("pma");
 
   return (
@@ -35,7 +38,7 @@ export function PmaSpotlightSection({
             <div className="relative rounded-2xl overflow-hidden border border-taupe/25 bg-white shadow-[0_20px_50px_rgba(27,31,38,0.08)]">
               <ParallaxImageFrame intensity={18} className="aspect-[16/10] sm:aspect-[4/5] w-full">
                 <SafeImage
-                  src="/images/pma-care.jpg"
+                  src={pmaCms?.mainImageUrl || "/images/pma-care.jpg"}
                   alt={
                     lang === "ar"
                       ? "مخبر المساعدة الطبية على الإنجاب — Olympus IX73 و RI Integra 3"
@@ -65,7 +68,7 @@ export function PmaSpotlightSection({
             <div className="grid grid-cols-12 gap-4 items-center rounded-2xl bg-white p-3.5 border border-taupe/20">
               <div className="col-span-5 aspect-[16/10] rounded-xl overflow-hidden">
                 <SafeImage
-                  src="/images/pma-labo.jpg"
+                  src={pmaCms?.labImageUrl || "/images/pma-labo.jpg"}
                   alt={
                     lang === "ar"
                       ? "مخبر علم الأجنة المعقّم IVFTech Sterica"
@@ -103,14 +106,17 @@ export function PmaSpotlightSection({
 
               <h2 className="editorial-serif text-3xl sm:text-4xl lg:text-[46px] leading-[1.12] text-anthracite">
                 {lang === "ar"
-                  ? "مركز المساعدة الطبية على الإنجاب، الولادة وحديثي الولادة"
-                  : "Centre PMA, Maternité & Néonatologie"}
+                  ? pmaCms?.titleAr ||
+                    "مركز المساعدة الطبية على الإنجاب، الولادة وحديثي الولادة"
+                  : pmaCms?.titleFr || "Centre PMA, Maternité & Néonatologie"}
               </h2>
 
               <p className="text-sm sm:text-base text-ink-muted leading-relaxed max-w-2xl">
                 {lang === "ar"
-                  ? "تحت الإشراف الطبي للدكتور جعفر لمداني (أخصائي المساعدة الطبية على الإنجاب والمدير الطبي) وفريق طب النساء والتوليد بقيادة الدكتورة عواطف شبيلة والدكتور محمد راجح، يرافقكم مركز PMA عبر مسار واضح ومتكامل من أول استشارة إلى لحظة استقبال مولودكم."
-                  : "Sous la direction médicale du Dr. Djaffar Lemdani (spécialiste en PMA & Directeur Médical) et de nos gynécologues-obstétriciens fondateurs, le Centre PMA de LBF Private Hospital vous accompagne pas à pas — du premier bilan jusqu'à la naissance et aux soins néonataux."}
+                  ? pmaCms?.descriptionAr ||
+                    "تحت الإشراف الطبي للدكتور جعفر لمداني (أخصائي المساعدة الطبية على الإنجاب والمدير الطبي) وفريق طب النساء والتوليد بقيادة الدكتورة عواطف شبيلة والدكتور محمد راجح، يرافقكم مركز PMA عبر مسار واضح ومتكامل من أول استشارة إلى لحظة استقبال مولودكم."
+                  : pmaCms?.descriptionFr ||
+                    "Sous la direction médicale du Dr. Djaffar Lemdani (spécialiste en PMA & Directeur Médical) et de nos gynécologues-obstétriciens fondateurs, le Centre PMA de LBF Private Hospital vous accompagne pas à pas — du premier bilan jusqu'à la naissance et aux soins néonataux."}
               </p>
             </div>
 

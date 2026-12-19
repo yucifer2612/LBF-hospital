@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   Loader2,
   Repeat,
+  ArrowLeft,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -157,6 +158,42 @@ export default function AdminDashboardPage() {
   );
   const [selectedPmaCaseId, setSelectedPmaCaseId] = useState<string | null>(null);
 
+  // Native-app mobile back-button navigation stack so pressing Back never kicks staff out to `/`
+  const moduleHistoryRef = React.useRef<AdminModuleId[]>([]);
+  const lastBackExitPromptRef = React.useRef<number>(0);
+  const guardInitializedRef = React.useRef<boolean>(false);
+  const uiStateRef = React.useRef({
+    activeModule: "overview" as AdminModuleId,
+    defaultModule: "overview" as AdminModuleId,
+    mobileMenuOpen: false,
+    cmdOpen: false,
+    aiOpen: false,
+    selectedPatientAptId: null as string | null,
+    selectedPmaCaseId: null as string | null,
+  });
+
+  useEffect(() => {
+    uiStateRef.current = {
+      activeModule,
+      defaultModule: staff
+        ? ROLE_DEFINITIONS[staff.role].defaultModule
+        : "overview",
+      mobileMenuOpen,
+      cmdOpen,
+      aiOpen,
+      selectedPatientAptId,
+      selectedPmaCaseId,
+    };
+  }, [
+    activeModule,
+    staff,
+    mobileMenuOpen,
+    cmdOpen,
+    aiOpen,
+    selectedPatientAptId,
+    selectedPmaCaseId,
+  ]);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
@@ -275,6 +312,93 @@ export default function AdminDashboardPage() {
     return () => ch.close();
   }, [staff, loadState, showToast, lang]);
 
+  // Intercept hardware/browser Back inside /admin:
+  // 1) Close open drawer/modal -> 2) Step back through Admin modules -> 3) Require double-back to exit /admin
+  useEffect(() => {
+    if (!staff || typeof window === "undefined") {
+      guardInitializedRef.current = false;
+      return;
+    }
+
+    if (!guardInitializedRef.current) {
+      window.history.replaceState(
+        { ...(window.history.state || {}), lbfAdminRoot: true },
+        "",
+        window.location.href
+      );
+      window.history.pushState(
+        { lbfAdminGuard: true },
+        "",
+        window.location.href
+      );
+      guardInitializedRef.current = true;
+    }
+
+    const onPopState = () => {
+      const st = uiStateRef.current;
+
+      // Priority 1: Close topmost open overlay/drawer without leaving /admin
+      if (st.cmdOpen) {
+        setCmdOpen(false);
+        window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+        return;
+      }
+      if (st.mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+        return;
+      }
+      if (st.selectedPatientAptId) {
+        setSelectedPatientAptId(null);
+        window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+        return;
+      }
+      if (st.selectedPmaCaseId) {
+        setSelectedPmaCaseId(null);
+        window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+        return;
+      }
+      if (st.aiOpen) {
+        setAiOpen(false);
+        window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+        return;
+      }
+
+      // Priority 2: Step back through previously visited Admin modules
+      if (moduleHistoryRef.current.length > 0) {
+        const prevMod = moduleHistoryRef.current.pop()!;
+        setActiveModule(prevMod);
+        window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+        return;
+      }
+
+      if (st.activeModule !== st.defaultModule) {
+        setActiveModule(st.defaultModule);
+        window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+        return;
+      }
+
+      // Priority 3: On root Admin screen -> require intentional double-back within 2.5s to exit
+      const now = Date.now();
+      if (now - lastBackExitPromptRef.current < 2500) {
+        guardInitializedRef.current = false;
+        window.history.back();
+        return;
+      }
+
+      lastBackExitPromptRef.current = now;
+      window.history.pushState({ lbfAdminGuard: true }, "", window.location.href);
+      showToast(
+        lang === "ar"
+          ? "اضغط رجوع مرة أخرى للخروج إلى الموقع العام"
+          : "Appuyez à nouveau sur Retour pour revenir au site public"
+      );
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [staff, lang, showToast]);
+
   // Global Cmd+K Command Palette shortcut
   useEffect(() => {
     if (!staff) return;
@@ -373,12 +497,31 @@ export default function AdminDashboardPage() {
   const navigateSafely = useCallback(
     (mod: AdminModuleId) => {
       if (allowedModules.includes(mod)) {
-        setActiveModule(mod);
+        setActiveModule((curr) => {
+          if (curr !== mod) {
+            moduleHistoryRef.current = [
+              ...moduleHistoryRef.current.slice(-15),
+              curr,
+            ];
+          }
+          return mod;
+        });
         setMobileMenuOpen(false);
       }
     },
     [allowedModules]
   );
+
+  const handleBackStep = useCallback(() => {
+    if (moduleHistoryRef.current.length > 0) {
+      const prev = moduleHistoryRef.current.pop()!;
+      setActiveModule(prev);
+      return;
+    }
+    if (staff) {
+      setActiveModule(ROLE_DEFINITIONS[staff.role].defaultModule);
+    }
+  }, [staff]);
 
   if (booting) {
     return (
@@ -565,7 +708,7 @@ export default function AdminDashboardPage() {
       <div className="flex-1 min-w-0 w-full max-w-full overflow-x-clip flex flex-col">
         {/* Top Alabaster Glass Header */}
         <header className="sticky top-0 z-30 bg-ivory/92 backdrop-blur-xl border-b border-taupe/20 px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -574,6 +717,16 @@ export default function AdminDashboardPage() {
             >
               <Menu className="w-4 h-4" />
             </button>
+            {activeModule !== roleDef.defaultModule && (
+              <button
+                type="button"
+                onClick={handleBackStep}
+                className="lg:hidden w-8 h-8 rounded-full bg-ivory hover:bg-ivory-warm border border-taupe/22 flex items-center justify-center cursor-pointer shrink-0 text-anthracite"
+                aria-label={lang === "ar" ? "رجوع" : "Retour"}
+              >
+                <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+              </button>
+            )}
             <div className="min-w-0 flex-1">
               <p className="lg:hidden text-[9.5px] uppercase tracking-[0.15em] text-mineral font-semibold truncate">
                 {lang === "ar" ? roleDef.shortAr : roleDef.shortFr}
@@ -808,6 +961,7 @@ export default function AdminDashboardPage() {
                   snapshot={snapshot}
                   staff={staff}
                   tursoConnected={tursoConnected}
+                  r2Connected={r2Connected}
                   onMutate={handleMutate}
                   onNavigateModule={navigateSafely}
                   onOpenAi={(t) => {
