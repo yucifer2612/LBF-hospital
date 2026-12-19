@@ -509,7 +509,7 @@ export function BookingModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 h-[100dvh] z-50 flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none"
           role="dialog"
           aria-modal="true"
           aria-labelledby="booking-modal-title"
@@ -519,7 +519,7 @@ export function BookingModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-[#0E1116]/76 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#0E1116]/76 backdrop-blur-sm touch-none overscroll-none"
           />
 
           <motion.div
@@ -527,10 +527,10 @@ export function BookingModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.24, ease: APPLE_EASE }}
-            className="relative z-10 w-full max-w-3xl bg-ivory text-anthracite rounded-3xl shadow-[0_32px_90px_rgba(14,17,22,0.42)] border border-taupe/25 overflow-hidden max-h-[92vh] flex flex-col"
+            className="relative z-10 w-full max-w-3xl bg-ivory text-anthracite rounded-3xl shadow-[0_32px_90px_rgba(14,17,22,0.42)] border border-taupe/25 overflow-hidden overscroll-none max-h-[90dvh] flex flex-col"
           >
             {/* Architectural Obsidian Header */}
-            <div className="relative px-6 py-5 bg-anthracite text-ivory flex items-center justify-between gap-4 overflow-hidden shrink-0">
+            <div className="relative px-6 py-5 bg-anthracite text-ivory flex items-center justify-between gap-4 overflow-hidden shrink-0 touch-none">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 opacity-30"
@@ -584,7 +584,7 @@ export function BookingModal({
             </div>
 
             {/* Interactive Stepper + Animated Progress Hairline */}
-            <div className="relative bg-white border-b border-taupe/18 shrink-0">
+            <div className="relative bg-white border-b border-taupe/18 shrink-0 touch-none">
               <div className="px-5 sm:px-6 py-3.5 grid grid-cols-4 gap-2">
                 {stepLabels.map((s) => {
                   const done = step > s.num;
@@ -642,7 +642,7 @@ export function BookingModal({
 
             {/* Live Selection Context Ribbon on Steps 2 & 3 */}
             {(step === 2 || step === 3) && (
-              <div className="px-5 sm:px-6 py-2.5 bg-stone/65 border-b border-taupe/16 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-anthracite shrink-0">
+              <div className="px-5 sm:px-6 py-2.5 bg-stone/65 border-b border-taupe/16 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-anthracite shrink-0 touch-none">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <Building2 className="w-3.5 h-3.5 text-mineral" strokeWidth={1.5} />
                   <span>{t(currentSpec.name)}</span>
@@ -665,7 +665,7 @@ export function BookingModal({
             )}
 
             {/* Animated Step Body */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-5 sm:p-6">
               <AnimatePresence mode="wait">
                 {step === 1 && (
                   <motion.div
@@ -1310,7 +1310,7 @@ export function BookingModal({
             </div>
 
             {/* Footer Controls */}
-            <div className="px-5 sm:px-6 py-4 bg-white border-t border-taupe/18 flex items-center justify-between gap-3 shrink-0">
+            <div className="px-5 sm:px-6 py-4 bg-white border-t border-taupe/18 flex items-center justify-between gap-3 shrink-0 touch-none">
               {step > 1 && step < 4 ? (
                 <button
                   type="button"

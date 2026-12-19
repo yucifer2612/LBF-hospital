@@ -332,7 +332,7 @@ export function MedicalPolesSection({
       <AnimatePresence>
         {selectedSpecialty && (
           <div
-            className="fixed inset-0 z-50 flex justify-end"
+            className="fixed inset-0 h-[100dvh] z-50 flex justify-end overflow-hidden overscroll-none"
             role="dialog"
             aria-modal="true"
             aria-labelledby="specialty-drawer-title"
@@ -343,7 +343,7 @@ export function MedicalPolesSection({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setSelectedSpecialty(null)}
-              className="fixed inset-0 bg-anthracite/55 backdrop-blur-xs"
+              className="fixed inset-0 bg-anthracite/55 backdrop-blur-xs touch-none overscroll-none"
             />
 
             {/* Drawer Panel */}
@@ -352,10 +352,10 @@ export function MedicalPolesSection({
               animate={{ x: 0 }}
               exit={{ x: isRtl ? "-100%" : "100%" }}
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="relative z-10 w-full max-w-xl bg-ivory h-full shadow-2xl border-s border-taupe/25 flex flex-col overflow-hidden"
+              className="relative z-10 w-full max-w-xl bg-ivory h-full shadow-2xl border-s border-taupe/25 flex flex-col overflow-hidden overscroll-none"
             >
               {/* Header Image & Close */}
-              <div className="relative h-56 shrink-0 bg-anthracite">
+              <div className="relative h-56 shrink-0 bg-anthracite touch-none">
                 <SafeImage
                   src={selectedSpecialty.image}
                   alt={t(selectedSpecialty.name)}
@@ -385,7 +385,7 @@ export function MedicalPolesSection({
               </div>
 
               {/* Scrollable Clinical Body */}
-              <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-6 py-6 space-y-6">
                 {/* Consultation Days Highlight */}
                 <div className="p-4 rounded-xl bg-white border border-taupe/20 flex items-start gap-3">
                   <Clock className="w-4 h-4 text-wood-dark mt-0.5 shrink-0" strokeWidth={1.5} />

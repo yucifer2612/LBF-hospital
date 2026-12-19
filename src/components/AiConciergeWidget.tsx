@@ -1380,7 +1380,7 @@ export function AiConciergeWidget({
       <AnimatePresence>
         {open && (
           <div
-            className="fixed inset-0 z-50 flex justify-end"
+            className="fixed inset-0 h-[100dvh] z-50 flex justify-end overflow-hidden overscroll-none"
             role="dialog"
             aria-modal="true"
             aria-label={
@@ -1394,7 +1394,7 @@ export function AiConciergeWidget({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={onClose}
-              className="fixed inset-0 bg-anthracite/60 backdrop-blur-xs"
+              className="fixed inset-0 bg-anthracite/60 backdrop-blur-xs touch-none overscroll-none"
             />
 
             <motion.aside
@@ -1402,10 +1402,10 @@ export function AiConciergeWidget({
               animate={{ x: 0 }}
               exit={{ x: isRtl ? "-100%" : "100%" }}
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="relative z-10 w-full max-w-md bg-ivory text-anthracite h-full shadow-2xl border-s border-taupe/25 flex flex-col overflow-hidden"
+              className="relative z-10 w-full max-w-md bg-ivory text-anthracite h-full shadow-2xl border-s border-taupe/25 flex flex-col overflow-hidden overscroll-none"
             >
               {/* Header */}
-              <div className="px-5 py-4 bg-anthracite text-ivory border-b border-white/10 space-y-3.5">
+              <div className="px-5 py-4 bg-anthracite text-ivory border-b border-white/10 space-y-3.5 shrink-0 touch-none">
                 <div className="flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="w-10 h-10 rounded-xl bg-white/8 border border-white/15 flex items-center justify-center shrink-0">
@@ -1548,7 +1548,7 @@ export function AiConciergeWidget({
               {tab === "chat" ? (
                 showMyBookings ? (
                   /* SAVED BOOKINGS TRAY (Mes RDV / حجوزاتي) */
-                  <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-4 py-4 space-y-3">
                     <div className="flex items-center justify-between gap-2 pb-1 border-b border-taupe/20">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-taupe-dark">
                         {lang === "ar"
@@ -1586,7 +1586,7 @@ export function AiConciergeWidget({
                   </div>
                 ) : (
                   <>
-                    <div className="flex-1 overflow-y-auto px-4 py-5 space-y-4">
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-4 py-5 space-y-4">
                       <div className="px-3.5 py-2.5 rounded-xl bg-white border border-taupe/20 text-[11px] text-ink-muted flex items-start gap-2">
                         <ShieldCheck
                           className="w-3.5 h-3.5 text-mineral shrink-0 mt-0.5"
@@ -2023,7 +2023,7 @@ export function AiConciergeWidget({
                 )
               ) : (
                 /* TAB 2: LBF Care Voice Co-Pilot */
-                <div className="flex-1 bg-anthracite text-ivory flex flex-col justify-between p-6 overflow-y-auto">
+                <div className="flex-1 min-h-0 bg-anthracite text-ivory flex flex-col justify-between p-6 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
                   <div className="text-center space-y-2 pt-2">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/8 border border-white/14 text-[11px] font-medium text-champagne">
                       <AudioLines
@@ -2131,7 +2131,7 @@ export function AiConciergeWidget({
                     )}
 
                     {voiceTranscripts.length > 0 && (
-                      <div className="w-full max-h-36 overflow-y-auto space-y-2 px-1">
+                      <div className="w-full max-h-36 overflow-y-auto overscroll-contain touch-pan-y space-y-2 px-1">
                         {voiceTranscripts.map((tr) => (
                           <div
                             key={tr.id}

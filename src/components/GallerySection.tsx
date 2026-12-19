@@ -464,7 +464,7 @@ export function GallerySection() {
       <AnimatePresence>
         {activeLightboxItem && lightboxIndex !== null && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8"
+            className="fixed inset-0 h-[100dvh] z-50 flex items-center justify-center p-4 sm:p-8 overflow-hidden overscroll-none touch-none"
             role="dialog"
             aria-modal="true"
             aria-label={t(activeLightboxItem.title)}
@@ -474,7 +474,7 @@ export function GallerySection() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setLightboxIndex(null)}
-              className="fixed inset-0 bg-[#0E1116]/94 backdrop-blur-md"
+              className="fixed inset-0 bg-[#0E1116]/94 backdrop-blur-md touch-none overscroll-none"
             />
 
             <motion.div

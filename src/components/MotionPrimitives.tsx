@@ -15,23 +15,143 @@ import {
 export const APPLE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 /**
- * Reference-counted body scroll lock so nested modals (e.g., PatientPortalModal + ReportPreviewModal)
- * never prematurely unlock scrolling when an inner modal closes.
+ * Reference-counted cross-browser scroll lock (Desktop + iOS Safari + Android Chrome / Custom Tabs).
+ * Locks BOTH <html> and <body> (pinning body at exact scrollY) so touch swipes inside modals/sheets
+ * can NEVER bleed through to the underlying page, even with `html { overflow-x: clip }`.
+ * Restores exact scroll position instantaneously without triggering `scroll-behavior: smooth`.
  */
 let activeScrollLocks = 0;
+let lockedScrollY = 0;
+let pendingScrollTarget: string | null = null;
+
+interface SavedScrollStyles {
+  htmlOverflow: string;
+  htmlOverscroll: string;
+  bodyPosition: string;
+  bodyTop: string;
+  bodyLeft: string;
+  bodyRight: string;
+  bodyWidth: string;
+  bodyOverflow: string;
+  bodyOverscroll: string;
+  bodyPaddingRight: string;
+}
+
+let savedStyles: SavedScrollStyles | null = null;
+
+export function isScrollLocked(): boolean {
+  return activeScrollLocks > 0;
+}
+
+function executeSmoothScroll(targetSelector: string) {
+  if (typeof document === "undefined") return;
+  const el = targetSelector.startsWith("#")
+    ? document.getElementById(targetSelector.slice(1))
+    : document.querySelector(targetSelector);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+export function scrollToAfterUnlock(targetSelector: string) {
+  if (typeof window === "undefined") return;
+  if (activeScrollLocks === 0) {
+    executeSmoothScroll(targetSelector);
+    return;
+  }
+  pendingScrollTarget = targetSelector;
+}
 
 export function acquireScrollLock() {
-  if (typeof document === "undefined") return;
+  if (typeof window === "undefined" || typeof document === "undefined") return;
   activeScrollLocks += 1;
-  document.body.style.overflow = "hidden";
+  if (activeScrollLocks > 1) return;
+
+  const html = document.documentElement;
+  const body = document.body;
+
+  lockedScrollY = window.scrollY || window.pageYOffset || html.scrollTop || 0;
+  const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth);
+
+  savedStyles = {
+    htmlOverflow: html.style.overflow,
+    htmlOverscroll: html.style.overscrollBehavior,
+    bodyPosition: body.style.position,
+    bodyTop: body.style.top,
+    bodyLeft: body.style.left,
+    bodyRight: body.style.right,
+    bodyWidth: body.style.width,
+    bodyOverflow: body.style.overflow,
+    bodyOverscroll: body.style.overscrollBehavior,
+    bodyPaddingRight: body.style.paddingRight,
+  };
+
+  html.dataset.scrollLocked = "1";
+  html.style.overflow = "hidden";
+  html.style.overscrollBehavior = "none";
+
+  body.style.position = "fixed";
+  body.style.top = `-${lockedScrollY}px`;
+  body.style.left = "0";
+  body.style.right = "0";
+  body.style.width = "100%";
+  body.style.overflow = "hidden";
+  body.style.overscrollBehavior = "none";
+  if (scrollbarWidth > 0) {
+    body.style.paddingRight = `${scrollbarWidth}px`;
+  }
 }
 
 export function releaseScrollLock() {
-  if (typeof document === "undefined") return;
-  activeScrollLocks = Math.max(0, activeScrollLocks - 1);
-  if (activeScrollLocks === 0) {
-    document.body.style.overflow = "";
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (activeScrollLocks === 0) return;
+  activeScrollLocks -= 1;
+  if (activeScrollLocks > 0) return;
+
+  const html = document.documentElement;
+  const body = document.body;
+  const restoreY = lockedScrollY;
+  const prevScrollBehavior = html.style.scrollBehavior;
+
+  // Bypass CSS `html { scroll-behavior: smooth }` during exact scroll restoration
+  html.style.scrollBehavior = "auto";
+  delete html.dataset.scrollLocked;
+
+  if (savedStyles) {
+    html.style.overflow = savedStyles.htmlOverflow;
+    html.style.overscrollBehavior = savedStyles.htmlOverscroll;
+    body.style.position = savedStyles.bodyPosition;
+    body.style.top = savedStyles.bodyTop;
+    body.style.left = savedStyles.bodyLeft;
+    body.style.right = savedStyles.bodyRight;
+    body.style.width = savedStyles.bodyWidth;
+    body.style.overflow = savedStyles.bodyOverflow;
+    body.style.overscrollBehavior = savedStyles.bodyOverscroll;
+    body.style.paddingRight = savedStyles.bodyPaddingRight;
+    savedStyles = null;
+  } else {
+    html.style.overflow = "";
+    html.style.overscrollBehavior = "";
+    body.style.position = "";
+    body.style.top = "";
+    body.style.left = "";
+    body.style.right = "";
+    body.style.width = "";
+    body.style.overflow = "";
+    body.style.overscrollBehavior = "";
+    body.style.paddingRight = "";
   }
+
+  window.scrollTo(0, restoreY);
+
+  window.requestAnimationFrame(() => {
+    html.style.scrollBehavior = prevScrollBehavior;
+    if (pendingScrollTarget) {
+      const target = pendingScrollTarget;
+      pendingScrollTarget = null;
+      executeSmoothScroll(target);
+    }
+  });
 }
 
 export function Reveal({

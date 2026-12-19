@@ -20,7 +20,13 @@ import { useSiteCms } from "@/context/SiteCmsContext";
 import { HOSPITAL_INFO, UI_COPY } from "@/data/hospitalData";
 import { LbfLogo } from "./LbfLogo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import { APPLE_EASE, acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
+import {
+  APPLE_EASE,
+  acquireScrollLock,
+  releaseScrollLock,
+  isScrollLocked,
+  scrollToAfterUnlock,
+} from "./MotionPrimitives";
 
 interface HeaderProps {
   onOpenBooking: () => void;
@@ -64,6 +70,7 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
 
   useEffect(() => {
     const onScroll = () => {
+      if (isScrollLocked()) return;
       const y = window.scrollY;
       setScrolled(y > 42);
       if (y < 240) setActiveSection("");
@@ -82,6 +89,7 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (isScrollLocked()) return;
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
@@ -124,7 +132,11 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
   const highlightedId = hoveredNav || activeSection;
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
+    <header
+      className={`fixed top-0 inset-x-0 pointer-events-none ${
+        mobileOpen ? "z-[60]" : "z-40"
+      }`}
+    >
       {/* Top 24/7 Emergency Utility Ribbon — cleanly collapses on scroll so floating island breathes */}
       <div
         className={`pointer-events-auto transition-all duration-300 ease-out overflow-hidden ${
@@ -424,10 +436,13 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.24, ease: APPLE_EASE }}
-            className="pointer-events-auto xl:hidden fixed inset-0 z-50 bg-ivory/98 backdrop-blur-2xl flex flex-col overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label={lang === "ar" ? "قائمة التنقل" : "Menu de navigation"}
+            className="pointer-events-auto xl:hidden fixed inset-0 h-[100dvh] z-[60] bg-ivory/98 backdrop-blur-2xl flex flex-col overflow-hidden overscroll-none"
           >
             {/* Dedicated Clean Sheet Top Bar */}
-            <div className="px-4 h-16 border-b border-taupe/18 flex items-center justify-between gap-3 shrink-0 bg-white/75">
+            <div className="px-4 h-16 border-b border-taupe/18 flex items-center justify-between gap-3 shrink-0 bg-white/85 touch-none">
               <LbfLogo variant="navbar" tone="dark" />
               <div className="flex items-center gap-2">
                 <LanguageSwitcher tone="dark" align="end" />
@@ -442,14 +457,18 @@ export function Header({ onOpenBooking, onOpenPortal, onOpenSearch }: HeaderProp
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto">
-              <div className="max-w-lg mx-auto px-5 py-6 flex flex-col gap-6 pb-28">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+              <div className="max-w-lg mx-auto px-5 py-6 flex flex-col gap-6 pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))]">
               <div className="flex flex-col divide-y divide-taupe/14">
                 {navLinks.map((item) => (
                   <a
                     key={item.id}
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setMobileOpen(false);
+                      scrollToAfterUnlock(item.href);
+                    }}
                     className="py-4 text-xl editorial-serif text-anthracite hover:text-wood-dark transition-colors flex items-center justify-between"
                   >
                     <span>{item.label}</span>

@@ -218,7 +218,7 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
       <AnimatePresence>
         {activeMember && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+            className="fixed inset-0 h-[100dvh] z-50 flex items-center justify-center p-4 sm:p-6 overflow-hidden overscroll-none"
             role="dialog"
             aria-modal="true"
             aria-labelledby="specialist-modal-title"
@@ -228,7 +228,7 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setActiveMember(null)}
-              className="fixed inset-0 bg-anthracite/75 backdrop-blur-xs"
+              className="fixed inset-0 bg-anthracite/75 backdrop-blur-xs touch-none overscroll-none"
             />
 
             <motion.div
@@ -236,9 +236,9 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
               transition={{ duration: 0.24, ease: APPLE_EASE }}
-              className="relative z-10 w-full max-w-2xl bg-ivory rounded-2xl overflow-hidden shadow-2xl border border-taupe/25 max-h-[90vh] flex flex-col"
+              className="relative z-10 w-full max-w-2xl bg-ivory rounded-2xl overflow-hidden overscroll-none shadow-2xl border border-taupe/25 max-h-[90dvh] flex flex-col"
             >
-              <div className="relative h-64 sm:h-72 bg-anthracite shrink-0 overflow-hidden">
+              <div className="relative h-64 sm:h-72 bg-anthracite shrink-0 overflow-hidden touch-none">
                 <SafeImage
                   src={activeMember.image}
                   alt={t(activeMember.name)}
@@ -269,7 +269,7 @@ export function TeamSection({ onBookSpecialty }: TeamSectionProps) {
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 sm:p-7 space-y-5">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-6 sm:p-7 space-y-5">
                 <blockquote className="p-4 rounded-xl bg-white border border-taupe/18 flex items-start gap-3">
                   <Quote
                     className="w-4 h-4 text-wood-dark shrink-0 mt-1"

@@ -254,7 +254,7 @@ export function LbfBirthDatePicker({
             )}
 
             {openMenu === "year" && (
-              <div className="grid grid-cols-4 gap-1 max-h-52 overflow-y-auto pe-1">
+              <div className="grid grid-cols-4 gap-1 max-h-52 overflow-y-auto overscroll-contain touch-pan-y pe-1">
                 {YEARS.map((y) => {
                   const active = y === year;
                   return (

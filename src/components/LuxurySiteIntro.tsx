@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLanguage } from "@/context/LanguageContext";
 import { LbfMonogramSvg } from "./LbfLogo";
+import { acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
 
 const INTRO_SESSION_KEY = "lbf_luxury_intro_seen_v1";
 
@@ -17,6 +18,14 @@ export function LuxurySiteIntro() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
   const [visible, setVisible] = useState(true);
+  const lockHeldRef = useRef(false);
+
+  const releaseIntroLock = () => {
+    if (lockHeldRef.current) {
+      lockHeldRef.current = false;
+      releaseScrollLock();
+    }
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -39,12 +48,27 @@ export function LuxurySiteIntro() {
       // Proceed gracefully even if sessionStorage is restricted
     }
 
+    if (!lockHeldRef.current) {
+      lockHeldRef.current = true;
+      acquireScrollLock();
+    }
+
     const hideTimer = window.setTimeout(() => {
+      releaseIntroLock();
       setVisible(false);
     }, 1850);
 
-    return () => window.clearTimeout(hideTimer);
+    return () => {
+      window.clearTimeout(hideTimer);
+      releaseIntroLock();
+    };
   }, []);
+
+  useEffect(() => {
+    if (!visible) {
+      releaseIntroLock();
+    }
+  }, [visible]);
 
   return (
     <AnimatePresence>
@@ -58,7 +82,7 @@ export function LuxurySiteIntro() {
           }}
           onClick={() => setVisible(false)}
           aria-hidden="true"
-          className="lbf-intro-curtain fixed inset-0 z-[100] bg-[#13171D] text-ivory flex flex-col items-center justify-center overflow-hidden select-none cursor-pointer"
+          className="lbf-intro-curtain fixed inset-0 h-[100dvh] z-[100] bg-[#13171D] text-ivory flex flex-col items-center justify-center overflow-hidden overscroll-none touch-none select-none cursor-pointer"
         >
           {/* Warm Brushed Champagne Ambient Aura */}
           <div

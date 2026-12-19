@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, Sparkles, AudioLines } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { APPLE_EASE } from "./MotionPrimitives";
+import { APPLE_EASE, isScrollLocked } from "./MotionPrimitives";
 
 interface FloatingConciergeProps {
   onOpenBooking: () => void;
@@ -25,6 +25,7 @@ export function FloatingConcierge({
 
   useEffect(() => {
     const onScroll = () => {
+      if (isScrollLocked()) return;
       const y = window.scrollY;
       setPastHero(y > 340);
 

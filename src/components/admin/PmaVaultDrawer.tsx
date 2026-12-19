@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { acquireScrollLock, releaseScrollLock } from "@/components/MotionPrimitives";
 import {
   Activity,
   CheckCircle2,
@@ -39,6 +40,12 @@ export function PmaVaultDrawer({
   const isAr = lang === "ar";
   const [secondaryWitness, setSecondaryWitness] = useState("");
 
+  useEffect(() => {
+    if (!pmaCase) return;
+    acquireScrollLock();
+    return () => releaseScrollLock();
+  }, [pmaCase]);
+
   const stageIndex = pmaCase
     ? PMA_STAGES.findIndex((s) => s.id === pmaCase.stage)
     : 0;
@@ -47,7 +54,7 @@ export function PmaVaultDrawer({
     <AnimatePresence>
       {pmaCase && (
         <div
-          className="fixed inset-0 z-[72] flex justify-end bg-[#1B1F26]/60 backdrop-blur-xs"
+          className="fixed inset-0 h-[100dvh] z-[72] flex justify-end bg-[#1B1F26]/60 backdrop-blur-xs overflow-hidden overscroll-none"
           onClick={onClose}
         >
           <motion.aside
@@ -56,10 +63,10 @@ export function PmaVaultDrawer({
             exit={{ x: isAr ? -400 : 400, opacity: 0.85 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-lg flex-col bg-[#F8F7F4] shadow-2xl border-s border-[#1B1F26]/15 overflow-hidden"
+            className="flex h-full w-full max-w-lg flex-col bg-[#F8F7F4] shadow-2xl border-s border-[#1B1F26]/15 overflow-hidden overscroll-none"
           >
             {/* Vault Header */}
-            <div className="shrink-0 bg-[#1B1F26] px-5 py-4 text-white">
+            <div className="shrink-0 bg-[#1B1F26] px-5 py-4 text-white touch-none">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -102,7 +109,7 @@ export function PmaVaultDrawer({
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-4 sm:px-5 py-4 space-y-4">
               {/* 4-Stage Interactive Pipeline */}
               <div className="rounded-2xl border border-[#1B1F26]/10 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">

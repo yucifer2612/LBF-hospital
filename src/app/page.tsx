@@ -25,6 +25,7 @@ import { BookingModal } from "@/components/BookingModal";
 import { FloatingConcierge } from "@/components/FloatingConcierge";
 import { AiConciergeWidget } from "@/components/AiConciergeWidget";
 import { SpotlightSearchModal } from "@/components/SpotlightSearchModal";
+import { scrollToAfterUnlock } from "@/components/MotionPrimitives";
 import type { DayKey, SpecialtyId } from "@/data/hospitalData";
 import type { LiveBookingPatch } from "@/lib/conciergeActions";
 
@@ -197,12 +198,7 @@ export default function HomePage() {
           setAiOpen(false);
           setBookingOpen(false);
           setPortalModalOpen(false);
-          window.setTimeout(() => {
-            const el = document.getElementById(sectionId);
-            if (el) {
-              el.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
-          }, 180);
+          scrollToAfterUnlock(`#${sectionId}`);
         }}
       />
 

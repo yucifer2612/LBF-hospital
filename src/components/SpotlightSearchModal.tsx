@@ -23,7 +23,12 @@ import {
 } from "@/data/hospitalData";
 import { CHECKUP_PACKAGES } from "@/data/conciergeData";
 import { SafeImage } from "./SafeImage";
-import { APPLE_EASE, acquireScrollLock, releaseScrollLock } from "./MotionPrimitives";
+import {
+  APPLE_EASE,
+  acquireScrollLock,
+  releaseScrollLock,
+  scrollToAfterUnlock,
+} from "./MotionPrimitives";
 
 interface SpotlightSearchModalProps {
   open: boolean;
@@ -227,8 +232,7 @@ export function SpotlightSearchModal({
       return;
     }
     if (item.href) {
-      const target = document.querySelector(item.href);
-      target?.scrollIntoView({ behavior: "smooth" });
+      scrollToAfterUnlock(item.href);
     }
   };
 
@@ -275,7 +279,7 @@ export function SpotlightSearchModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 pt-16 sm:pt-24"
+          className="fixed inset-0 h-[100dvh] z-50 flex items-start justify-center p-4 sm:p-6 pt-16 sm:pt-24 overflow-hidden overscroll-none"
           role="dialog"
           aria-modal="true"
           aria-label={
@@ -289,7 +293,7 @@ export function SpotlightSearchModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-[#0E1116]/72 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#0E1116]/72 backdrop-blur-sm touch-none overscroll-none"
           />
 
           <motion.div
@@ -297,10 +301,10 @@ export function SpotlightSearchModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -8 }}
             transition={{ duration: 0.2, ease: APPLE_EASE }}
-            className="relative z-10 w-full max-w-2xl rounded-2xl bg-ivory text-anthracite border border-taupe/28 shadow-[0_28px_80px_rgba(14,17,22,0.38)] overflow-hidden flex flex-col max-h-[78vh]"
+            className="relative z-10 w-full max-w-2xl rounded-2xl bg-ivory text-anthracite border border-taupe/28 shadow-[0_28px_80px_rgba(14,17,22,0.38)] overflow-hidden overscroll-none flex flex-col max-h-[80dvh]"
           >
             {/* Search Input Header */}
-            <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-taupe/18 flex items-center gap-3">
+            <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-taupe/18 flex items-center gap-3 shrink-0 touch-none">
               <Search className="w-4 h-4 text-mineral shrink-0" strokeWidth={1.75} />
               <input
                 ref={inputRef}
@@ -353,7 +357,7 @@ export function SpotlightSearchModal({
             )}
 
             {/* Results List */}
-            <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-2.5 space-y-1">
               {results.length > 0 ? (
                 results.map((item, idx) => {
                   const active = idx === selectedIndex;

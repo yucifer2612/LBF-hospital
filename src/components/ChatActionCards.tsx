@@ -309,7 +309,7 @@ export function InlineQuickBookingCard({
           <p className="text-[10.5px] font-semibold uppercase tracking-wider text-taupe-dark">
             {lang === "ar" ? "القسم الطبي" : "Service médical"}
           </p>
-          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pe-0.5">
+          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto overscroll-contain touch-pan-y pe-0.5">
             {allSpecs.map((sp) => {
               const active = specialtyId === sp.id;
               return (
@@ -473,7 +473,7 @@ export function InlineScheduleCard({
         </button>
       </div>
 
-      <div className="divide-y divide-taupe/15 max-h-60 overflow-y-auto">
+      <div className="divide-y divide-taupe/15 max-h-60 overflow-y-auto overscroll-contain touch-pan-y">
         {slots.map((slot) => (
           <div
             key={slot.id}

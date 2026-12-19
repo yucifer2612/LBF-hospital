@@ -57,7 +57,7 @@ function ReportPreviewModal({
     <AnimatePresence>
       {previewReport && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 h-[100dvh] z-[60] flex items-center justify-center p-4 sm:p-6 overflow-hidden overscroll-none"
           role="dialog"
           aria-modal="true"
           aria-label={
@@ -71,7 +71,7 @@ function ReportPreviewModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-anthracite/75 backdrop-blur-xs no-print"
+            className="fixed inset-0 bg-anthracite/75 backdrop-blur-xs no-print touch-none overscroll-none"
           />
 
           <motion.div
@@ -79,10 +79,10 @@ function ReportPreviewModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 12 }}
             transition={{ duration: 0.22 }}
-            className="relative z-10 w-full max-w-3xl bg-white text-anthracite rounded-2xl shadow-2xl border border-taupe/25 overflow-hidden max-h-[90vh] flex flex-col"
+            className="relative z-10 w-full max-w-3xl bg-white text-anthracite rounded-2xl shadow-2xl border border-taupe/25 overflow-hidden overscroll-none max-h-[90dvh] flex flex-col"
           >
             {/* Modal Top Toolbar (Non-printed) */}
-            <div className="no-print px-6 py-4 bg-stone/70 border-b border-taupe/20 flex items-center justify-between gap-3">
+            <div className="no-print px-6 py-4 bg-stone/70 border-b border-taupe/20 flex items-center justify-between gap-3 shrink-0 touch-none">
               <span className="text-xs font-semibold uppercase tracking-wider text-taupe-dark">
                 {lang === "ar"
                   ? "معاينة التقرير الطبي — جاهز للطباعة أو PDF"
@@ -115,7 +115,7 @@ function ReportPreviewModal({
             {/* Printable Clinical Document */}
             <div
               id="lbf-printable-report"
-              className="overflow-y-auto p-6 sm:p-10 space-y-7 bg-white"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-6 sm:p-10 space-y-7 bg-white"
             >
               {/* Hospital Letterhead */}
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-anthracite/15">
@@ -885,7 +885,7 @@ export function PatientPortalModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 h-[100dvh] z-50 flex items-center justify-center p-4 sm:p-6 overflow-hidden overscroll-none"
           role="dialog"
           aria-modal="true"
           aria-labelledby="portal-modal-title"
@@ -895,7 +895,7 @@ export function PatientPortalModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-anthracite/75 backdrop-blur-xs"
+            className="fixed inset-0 bg-anthracite/75 backdrop-blur-xs touch-none overscroll-none"
           />
 
           <motion.div
@@ -903,9 +903,9 @@ export function PatientPortalModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.22 }}
-            className="relative z-10 w-full max-w-2xl rounded-2xl shadow-2xl border border-white/15 bg-anthracite"
+            className="relative z-10 w-full max-w-2xl rounded-2xl shadow-2xl border border-white/15 bg-anthracite max-h-[90dvh] flex flex-col overflow-hidden overscroll-none"
           >
-            <div className="px-6 py-4 rounded-t-2xl bg-anthracite text-ivory flex items-center justify-between gap-4 border-b border-white/10">
+            <div className="px-6 py-4 rounded-t-2xl bg-anthracite text-ivory flex items-center justify-between gap-4 border-b border-white/10 shrink-0 touch-none">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-wood" strokeWidth={1.5} />
                 <h2
@@ -926,7 +926,7 @@ export function PatientPortalModal({
                 <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
-            <div className="p-3 sm:p-4 rounded-b-2xl bg-anthracite">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-3 sm:p-4 rounded-b-2xl bg-anthracite">
               <PatientPortalInteractiveCard
                 idPrefix="portal-modal"
                 autoDemoUnlock={autoDemoUnlock}

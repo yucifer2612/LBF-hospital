@@ -25,6 +25,7 @@ import type {
   SoapClinicalNote,
 } from "@/lib/adminTypes";
 import { HOSPITAL_INFO } from "@/data/hospitalData";
+import { acquireScrollLock, releaseScrollLock } from "@/components/MotionPrimitives";
 
 interface Patient360DrawerProps {
   appointment: HospitalAppointment | null;
@@ -184,6 +185,12 @@ export function Patient360Drawer({
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   useEffect(() => {
+    if (!appointment) return;
+    acquireScrollLock();
+    return () => releaseScrollLock();
+  }, [appointment]);
+
+  useEffect(() => {
     if (appointment) {
       setAllergiesInput(appointment.allergies || "");
       setRawDictation("");
@@ -314,7 +321,7 @@ export function Patient360Drawer({
     <AnimatePresence>
       {appointment && (
         <div
-          className="fixed inset-0 z-[72] flex justify-end bg-[#1B1F26]/55 backdrop-blur-xs"
+          className="fixed inset-0 h-[100dvh] z-[72] flex justify-end bg-[#1B1F26]/55 backdrop-blur-xs overflow-hidden overscroll-none"
           onClick={onClose}
         >
           <motion.aside
@@ -323,10 +330,10 @@ export function Patient360Drawer({
             exit={{ x: isAr ? -420 : 420, opacity: 0.8 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-xl flex-col bg-[#F8F7F4] shadow-2xl border-s border-[#1B1F26]/12 overflow-hidden"
+            className="flex h-full w-full max-w-xl flex-col bg-[#F8F7F4] shadow-2xl border-s border-[#1B1F26]/12 overflow-hidden overscroll-none"
           >
             {/* Header */}
-            <div className="shrink-0 bg-[#1B1F26] px-5 py-4 text-white">
+            <div className="shrink-0 bg-[#1B1F26] px-5 py-4 text-white touch-none">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -425,7 +432,7 @@ export function Patient360Drawer({
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-4 sm:px-5 py-4 space-y-4">
               {drawerTab === "summary" && (
                 <>
               {/* Pre-Anesthesia & Allergies Clinical Safety Card */}

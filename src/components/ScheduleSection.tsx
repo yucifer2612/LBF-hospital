@@ -292,7 +292,7 @@ export function ScheduleSection({ onBookSlot }: ScheduleSectionProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.97 }}
                   transition={{ duration: 0.16, ease: APPLE_EASE }}
-                  className="absolute top-full mt-2 end-0 w-72 max-h-72 overflow-y-auto rounded-2xl bg-white/98 backdrop-blur-2xl border border-taupe/22 shadow-[0_20px_48px_rgba(27,31,38,0.16)] p-1.5 z-30"
+                  className="absolute top-full mt-2 end-0 w-72 max-h-72 overflow-y-auto overscroll-contain touch-pan-y rounded-2xl bg-white/98 backdrop-blur-2xl border border-taupe/22 shadow-[0_20px_48px_rgba(27,31,38,0.16)] p-1.5 z-30"
                 >
                   <button
                     type="button"

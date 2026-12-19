@@ -347,6 +347,10 @@ html[lang="ar"] .heading-sans {
 html[data-lbf-intro-seen="1"] .lbf-intro-curtain {
   display: none !important;
 }
+/* Prevent scroll progress hairline from jumping while a modal locks document scroll */
+html[data-scroll-locked="1"] .lbf-scroll-progress {
+  opacity: 0;
+}
 @media (prefers-reduced-motion: reduce) {
   .lbf-intro-curtain {
     display: none !important;

@@ -15,7 +15,7 @@ export function ScrollProgressBar() {
     <motion.div
       style={{ scaleX }}
       aria-hidden="true"
-      className="no-print fixed top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-wood via-champagne to-wood origin-left rtl:origin-right z-50 pointer-events-none"
+      className="lbf-scroll-progress no-print fixed top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-wood via-champagne to-wood origin-left rtl:origin-right z-50 pointer-events-none transition-opacity duration-150"
     />
   );
 }

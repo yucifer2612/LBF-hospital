@@ -36,6 +36,7 @@ import {
 } from "@/lib/adminTypes";
 import { LbfLogo, LbfMonogramSvg } from "@/components/LbfLogo";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { acquireScrollLock, releaseScrollLock } from "@/components/MotionPrimitives";
 import { AdminLoginScreen } from "@/components/admin/AdminLoginScreen";
 import { AdminExecutiveAiDrawer } from "@/components/admin/AdminExecutiveAiDrawer";
 import { AnalyticsAndDevisModule } from "@/components/admin/AnalyticsAndDevisModule";
@@ -294,6 +295,18 @@ export default function AdminDashboardPage() {
       document.removeEventListener("visibilitychange", onVisChange);
     };
   }, [staff, loadState]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    acquireScrollLock();
+    return () => releaseScrollLock();
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!cmdOpen) return;
+    acquireScrollLock();
+    return () => releaseScrollLock();
+  }, [cmdOpen]);
 
   // Listen for live public bookings from `/` tabs in the same browser
   useEffect(() => {
@@ -601,7 +614,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Role-Filtered 3-Group Architectural Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-4">
+      <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-3 py-3.5 space-y-4">
         {SIDEBAR_GROUPS.map((group) => {
           const groupModules = group.modules.filter((m) =>
             allowedModules.includes(m)
@@ -683,20 +696,20 @@ export default function AdminDashboardPage() {
       {/* Mobile Sidebar Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 h-[100dvh] z-50 lg:hidden flex overflow-hidden overscroll-none">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-anthracite/65 backdrop-blur-xs"
+              className="fixed inset-0 bg-anthracite/65 backdrop-blur-xs touch-none overscroll-none"
             />
             <motion.div
               initial={{ x: isRtl ? "100%" : "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: isRtl ? "100%" : "-100%" }}
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="relative z-10 w-72 max-w-[86vw] h-full shadow-2xl"
+              className="relative z-10 w-72 max-w-[86vw] h-full shadow-2xl overflow-hidden overscroll-none"
             >
               {sidebarContent}
             </motion.div>
@@ -992,21 +1005,21 @@ export default function AdminDashboardPage() {
       {/* Cmd+K Command Palette */}
       <AnimatePresence>
         {cmdOpen && (
-          <div className="fixed inset-0 z-[75] flex items-start justify-center pt-20 px-4">
+          <div className="fixed inset-0 h-[100dvh] z-[75] flex items-start justify-center pt-20 px-4 overflow-hidden overscroll-none">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setCmdOpen(false)}
-              className="fixed inset-0 bg-anthracite/60 backdrop-blur-xs"
+              className="fixed inset-0 bg-anthracite/60 backdrop-blur-xs touch-none overscroll-none"
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: -10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: -10 }}
-              className="relative z-10 w-full max-w-lg rounded-2xl bg-white border border-taupe/25 shadow-2xl overflow-hidden"
+              className="relative z-10 w-full max-w-lg rounded-2xl bg-white border border-taupe/25 shadow-2xl overflow-hidden overscroll-none"
             >
-              <div className="p-3.5 border-b border-taupe/20 flex items-center gap-2.5">
+              <div className="p-3.5 border-b border-taupe/20 flex items-center gap-2.5 touch-none">
                 <Search className="w-4 h-4 text-taupe" />
                 <input
                   type="text"
@@ -1028,7 +1041,7 @@ export default function AdminDashboardPage() {
                   ESC
                 </button>
               </div>
-              <div className="p-2 max-h-72 overflow-y-auto space-y-1">
+              <div className="p-2 max-h-72 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] space-y-1">
                 {allowedModules
                   .filter((m) =>
                     `${MODULE_META[m].fr} ${MODULE_META[m].ar}`
