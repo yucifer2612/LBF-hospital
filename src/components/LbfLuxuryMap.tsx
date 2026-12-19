@@ -10,26 +10,35 @@ export type LuxuryMapStyle = "luxury" | "satellite" | "standard";
 // Exact verified rooftop GPS coordinates of LBF Private Hospital — Ilot n° 264, Lot n° 10, Tipaza 42000
 export const LBF_COORDS: [number, number] = [36.5879103, 2.436611];
 
-const TILE_LAYERS: Record<
-  LuxuryMapStyle,
-  { url: string; attribution: string; maxZoom: number; subdomains?: string }
-> = {
+interface TileStackConfig {
+  baseUrl: string;
+  overlayUrl?: string;
+  attribution: string;
+  maxNativeZoom: number;
+}
+
+const TILE_LAYERS: Record<LuxuryMapStyle, TileStackConfig> = {
   luxury: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 19,
-    subdomains: "abcd",
+    baseUrl:
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    overlayUrl:
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    attribution: "&copy; Esri",
+    maxNativeZoom: 16,
   },
   satellite: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    baseUrl:
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    overlayUrl:
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
     attribution: "&copy; Esri World Imagery",
-    maxZoom: 19,
+    maxNativeZoom: 18,
   },
   standard: {
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 19,
-    subdomains: "abcd",
+    baseUrl:
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "&copy; Esri",
+    maxNativeZoom: 17,
   },
 };
 
@@ -58,8 +67,38 @@ interface LbfLuxuryMapProps {
 export function LbfLuxuryMap({ mapStyle, lang }: LbfLuxuryMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
-  const tileRef = useRef<LeafletNS.TileLayer | null>(null);
+  const activeLayersRef = useRef<LeafletNS.TileLayer[]>([]);
   const leafletRef = useRef<typeof LeafletNS | null>(null);
+
+  const applyTileStack = (
+    L: typeof LeafletNS,
+    map: LeafletNS.Map,
+    style: LuxuryMapStyle
+  ) => {
+    for (const old of activeLayersRef.current) {
+      map.removeLayer(old);
+    }
+    const cfg = TILE_LAYERS[style];
+    const nextLayers: LeafletNS.TileLayer[] = [];
+
+    const base = L.tileLayer(cfg.baseUrl, {
+      attribution: cfg.attribution,
+      maxZoom: 18,
+      maxNativeZoom: cfg.maxNativeZoom,
+    }).addTo(map);
+    nextLayers.push(base);
+
+    if (cfg.overlayUrl) {
+      const overlay = L.tileLayer(cfg.overlayUrl, {
+        maxZoom: 18,
+        maxNativeZoom: cfg.maxNativeZoom,
+        opacity: style === "satellite" ? 0.9 : 0.85,
+      }).addTo(map);
+      nextLayers.push(overlay);
+    }
+
+    activeLayersRef.current = nextLayers;
+  };
 
   // Initialize Leaflet interactively on client only
   useEffect(() => {
@@ -74,18 +113,17 @@ export function LbfLuxuryMap({ mapStyle, lang }: LbfLuxuryMapProps) {
 
       const map = L.map(containerRef.current, {
         center: LBF_COORDS,
-        zoom: 16,
+        zoom: 15,
+        maxZoom: 18,
+        minZoom: 10,
         zoomControl: false,
         scrollWheelZoom: false,
         attributionControl: true,
       });
 
-      const cfg = TILE_LAYERS[mapStyle];
-      const layer = L.tileLayer(cfg.url, {
-        attribution: cfg.attribution,
-        maxZoom: cfg.maxZoom,
-        ...(cfg.subdomains ? { subdomains: cfg.subdomains } : {}),
-      }).addTo(map);
+      map.attributionControl?.setPrefix(false);
+
+      applyTileStack(L, map, mapStyle);
 
       const pinIcon = L.divIcon({
         className: "lbf-leaflet-div-icon",
@@ -101,14 +139,13 @@ export function LbfLuxuryMap({ mapStyle, lang }: LbfLuxuryMapProps) {
       }).addTo(map);
 
       marker.on("click", () => {
-        map.flyTo(LBF_COORDS, 17, { duration: 0.7 });
+        map.flyTo(LBF_COORDS, 16, { duration: 0.7 });
       });
 
       // Slight vertical offset so pin sits elegantly above the bottom glass card
-      map.panBy([0, 38], { animate: false });
+      map.panBy([0, 36], { animate: false });
 
       mapRef.current = map;
-      tileRef.current = layer;
     })();
 
     return () => {
@@ -116,27 +153,18 @@ export function LbfLuxuryMap({ mapStyle, lang }: LbfLuxuryMapProps) {
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
-        tileRef.current = null;
+        activeLayersRef.current = [];
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Swap tile layer smoothly when switching Plan Luxe | Satellite | Standard
+  // Swap tile stack smoothly when switching Plan Luxe | Satellite | Standard
   useEffect(() => {
     const map = mapRef.current;
     const L = leafletRef.current;
     if (!map || !L) return;
-
-    if (tileRef.current) {
-      map.removeLayer(tileRef.current);
-    }
-    const cfg = TILE_LAYERS[mapStyle];
-    tileRef.current = L.tileLayer(cfg.url, {
-      attribution: cfg.attribution,
-      maxZoom: cfg.maxZoom,
-      ...(cfg.subdomains ? { subdomains: cfg.subdomains } : {}),
-    }).addTo(map);
+    applyTileStack(L, map, mapStyle);
   }, [mapStyle]);
 
   const handleZoomIn = () => mapRef.current?.zoomIn();
@@ -144,7 +172,7 @@ export function LbfLuxuryMap({ mapStyle, lang }: LbfLuxuryMapProps) {
   const handleRecenter = () => {
     const map = mapRef.current;
     if (!map) return;
-    map.flyTo(LBF_COORDS, 16, { duration: 0.65 });
+    map.flyTo(LBF_COORDS, 15, { duration: 0.65 });
   };
 
   const tileToneClass =
